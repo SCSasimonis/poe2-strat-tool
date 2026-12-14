@@ -48,6 +48,23 @@ class PriceBook:
         self.cur = {_norm(n): p for n, p in prices.items()}
         self.names = {_norm(n): n for n in prices}
         self.hist = {_norm(n): pts for n, pts in (history.get("series") or {}).items()}
+        self.market: dict[str, float | None] = {w: None for w in WINDOWS}   # set by set_market()
+
+    def set_market(self, prices: dict) -> dict:
+        """Whole-market move per window: how much the divine itself moved against everything.
+
+        Early in a league the divine swings hard, so raw divine prices make every strategy look
+        like it's rising or falling together. Strategy scores divide by this factor and so
+        measure each basket against the market as a whole.
+        """
+        w = _index_weights(prices, None, None)
+        entries = [Entry(n, [n], wt) for n, wt in w.items()]
+        out = {}
+        for win in WINDOWS:
+            b = basket(self, entries, win) if len(entries) >= 10 else {"pct": None}
+            self.market[win] = None if b["pct"] is None else 1 + b["pct"] / 100
+            out[win] = b["pct"]
+        return out
 
     def value(self, name: str) -> float | None:
         p = self.cur.get(_norm(name))
@@ -93,15 +110,16 @@ class PriceBook:
             return None, None, None, 0.0
         return now_p * (1 + then_d / 100) / denom, "ninja", None, covered
 
-    def change(self, name: str, window: str) -> float | None:
+    def change(self, name: str, window: str, relative: bool = False) -> float | None:
         old, _, _, _ = self.then(name, window)
         now_p = self.value(name)
         if not old or not now_p:
             return None
-        return (now_p / old - 1) * 100
+        mkt = (self.market.get(window) if relative else None) or 1.0
+        return (now_p / old / mkt - 1) * 100
 
 
-def _entry_change(book: PriceBook, e: Entry, window: str) -> dict:
+def _entry_change(book: PriceBook, e: Entry, window: str, relative: bool = False) -> dict:
     ratios, sources, days, vol_now, vol_then = [], [], [], 0.0, 0.0
     for name in e.items:
         old, src, vol_old, covered = book.then(name, window)
@@ -117,16 +135,17 @@ def _entry_change(book: PriceBook, e: Entry, window: str) -> dict:
             vol_then += vol_old
     if not ratios:
         return {"priced": False}
-    return {"priced": True, "ratio": sum(ratios) / len(ratios), "sources": sources,
+    mkt = book.market.get(window) if relative else None
+    return {"priced": True, "ratio": sum(ratios) / len(ratios) / (mkt or 1.0), "sources": sources,
             "days": min(days), "vol_now": vol_now, "vol_then": vol_then}
 
 
-def basket(book: PriceBook, entries: list[Entry], window: str) -> dict:
-    """Weighted value change of a basket over a window."""
+def basket(book: PriceBook, entries: list[Entry], window: str, relative: bool = False) -> dict:
+    """Weighted value change of a basket over a window (optionally against the whole market)."""
     priced_w = acc = vn = vt = 0.0
     sources, days = set(), []
     for e in entries:
-        c = _entry_change(book, e, window)
+        c = _entry_change(book, e, window, relative)
         if not c["priced"]:
             continue
         priced_w += e.weight
@@ -177,10 +196,10 @@ def _item_rows(book: PriceBook, entries: list[Entry], prices: dict) -> list[dict
             real = book.names.get(_norm(name), name)
             p = prices.get(real) or {}
             items.append({"name": real, "value": p.get("value"), "img": p.get("img"),
-                          "change": {w: _r(book.change(name, w)) for w in WINDOWS}})
+                          "change": {w: _r(book.change(name, w, True)) for w in WINDOWS}})
         change = {}
         for w in WINDOWS:
-            c = _entry_change(book, e, w)
+            c = _entry_change(book, e, w, relative=True)
             change[w] = round((c["ratio"] - 1) * 100, 1) if c["priced"] else None
         rows.append({"label": e.label, "weight": round(e.weight, 3), "items": items,
                      "change": change})
@@ -194,8 +213,8 @@ def _r(x, nd=1):
 def score_strategy(s: Strategy, book: PriceBook, prices: dict) -> dict:
     windows = {}
     for w in WINDOWS:
-        o = basket(book, s.drops, w)
-        c = basket(book, s.inputs, w) if s.inputs else {"pct": None, "priced": 0.0, "sources": []}
+        o = basket(book, s.drops, w, relative=True)
+        c = basket(book, s.inputs, w, relative=True) if s.inputs else {"pct": None, "priced": 0.0, "sources": []}
         m = None if o["pct"] is None else round(o["pct"] - s.cost_share * (c["pct"] or 0.0), 2)
         sig = signal(o["pct"], c["pct"], m, o["vol_pct"], w)
         if s.coverage == "partial":
@@ -209,13 +228,14 @@ def score_strategy(s: Strategy, book: PriceBook, prices: dict) -> dict:
             "signal": sig, "confidence": confidence(o["priced"], o["sources"], o["days"], w),
             "priced": o["priced"], "source": "/".join(o["sources"]) or None,
             "days": o["days"],
+            "market": None if book.market.get(w) is None else round((book.market[w] - 1) * 100, 2),
         }
     lottery = []
     for name in s.lottery:
         real = book.names.get(_norm(name), name)
         p = prices.get(real) or {}
         lottery.append({"name": real, "value": p.get("value"), "img": p.get("img"),
-                        "change": {w: _r(book.change(name, w)) for w in WINDOWS}})
+                        "change": {w: _r(book.change(name, w, True)) for w in WINDOWS}})
     return {
         "id": s.id, "name": s.name, "mechanic": s.mechanic, "tier": s.tier,
         "summary": s.summary, "coverage": s.coverage, "coverage_note": s.coverage_note,
@@ -261,10 +281,12 @@ WEIGHT_CAP = 0.2       # no single item may carry more than this share of an ind
 EXCLUDE = {"divine orb"}  # the unit of account can't move against itself
 
 
-def _index_weights(prices: dict, cats: set, pattern) -> dict[str, float]:
+def _index_weights(prices: dict, cats: set | None, pattern) -> dict[str, float]:
     raw = {}
     for name, p in prices.items():
-        if p.get("category") not in cats or _norm(name) in EXCLUDE or p.get("stale"):
+        if cats is None and p.get("kind") != "exchange":
+            continue
+        if (cats is not None and p.get("category") not in cats) or _norm(name) in EXCLUDE or p.get("stale"):
             continue
         if pattern and not pattern.search(name):
             continue

@@ -317,9 +317,11 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
                                cfg.publish.history_days)
 
     book = PriceBook(prices, history, ts)
+    market = book.set_market(prices)
     ranked = rank([score_strategy(s, book, prices) for s in strategies])
     problems = unknown_items(strategies, prices) if prices else []
-    trends = {"generated_at": ts, "league": league, "mechanics": mechanic_indexes(prices, book)}
+    trends = {"generated_at": ts, "league": league, "market": market,
+              "mechanics": mechanic_indexes(prices, book)}
 
     requests = conn.execute(
         "SELECT host, COUNT(*) n, SUM(from_cache) cached FROM request_log GROUP BY host"
@@ -331,7 +333,7 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
         "requests_this_run": {r["host"]: r["n"] for r in requests},
         "icons": icons,
         "prices": prices, "strategies": ranked, "strategy_errors": errors,
-        "catalog_problems": problems, "signals": summarise(ranked),
+        "catalog_problems": problems, "signals": summarise(ranked), "market": market,
         "disclaimer": DISCLAIMER,
     }
     _write_json(data / "snapshot.json", snapshot)
