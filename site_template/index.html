@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Strategies · PoE2 Strat Tool</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
@@ -14,10 +12,10 @@
   <div id="banner"></div>
   <div class="page-head">
     <div>
-      <h1>Farming strategies</h1>
-      <p class="lead" id="lead">Ranked by profit per hour at this hour's prices.</p>
+      <h1>Strategies</h1>
+      <p class="lead" id="lead">Ranked by profit per hour at current prices.</p>
     </div>
-    <a class="btn" href="calc.html">Price your own strat</a>
+    <a href="calc.html">Price your own strategy in the calculator</a>
   </div>
 
   <div class="table-wrap">
@@ -32,12 +30,12 @@
   </div>
   <p class="note" id="strat-note"></p>
 
-  <h2>Biggest moves this week</h2>
+  <h2>Biggest price moves this week</h2>
   <div class="movers">
-    <div class="table-wrap"><div class="panel-head">Rising</div><ul class="mover-list" id="up"></ul></div>
-    <div class="table-wrap"><div class="panel-head">Falling</div><ul class="mover-list" id="down"></ul></div>
+    <div><h3>Up</h3><ul class="mover-list" id="up"></ul></div>
+    <div><h3>Down</h3><ul class="mover-list" id="down"></ul></div>
   </div>
-  <p class="note">Items worth at least 10 exalts with steady trading; extreme swings from thin markets are left out. Click any item for its details and price history.</p>
+  <p class="note">Items worth at least 10 exalts that trade regularly. Swings above 300% are left out as thin-market noise.</p>
 </main>
 <footer class="foot" id="foot"></footer>
 <script src="assets/app.js"></script>
@@ -61,8 +59,7 @@ function render(d) {
   const tb = document.querySelector("#strats tbody");
   if (!strats.length) { tb.innerHTML = `<tr><td colspan="6" class="note">No strategies yet. Add one with the calculator.</td></tr>`; return; }
   const best = strats.find(s => s.complete);
-  if (best) document.getElementById("lead").innerHTML =
-    `Best right now: <strong>${esc(best.name)}</strong> at ${price(best.profit_per_hour)} an hour${best.status === "template" ? " (placeholder numbers)" : ""}.`;
+
   const max = Math.max(...strats.filter(s => s.complete).map(s => Math.abs(s.profit_per_hour)), 1e-9);
 
   tb.innerHTML = strats.map((s, i) => {
@@ -70,8 +67,8 @@ function render(d) {
     const pct = s.complete ? Math.min(100, Math.abs(s.profit_per_hour) / max * 100) : 0;
     const missing = s.missing_prices.length ? `<span class="item-sub" style="color:var(--warn)">No price for ${s.missing_prices.map(esc).join(", ")}</span>` : `<span class="item-sub">${esc(s.mechanic)}</span>`;
     return `<tr class="clickable" data-row="${i}" aria-expanded="false">
-      <td><div class="item-cell">${top ? icon(top.item) : ""}<div><span style="font-weight:500">${esc(s.name)}</span>${missing}</div></div></td>
-      <td class="hide-sm"><span class="chip ${esc(s.status)}">${esc(s.status)}</span></td>
+      <td><div class="item-cell">${top ? icon(top.item) : ""}<div><span class="strat-name">${esc(s.name)}</span>${missing}</div></div></td>
+      <td class="hide-sm"><span class="status-text-cell ${esc(s.status)}">${{ template: "Placeholder numbers", draft: "Draft", verified: "Verified" }[s.status] || esc(s.status)}</span></td>
       <td class="num bar-cell"><div class="bar">${s.complete ? `<div class="bar-track"><div class="bar-fill ${s.profit_per_hour < 0 ? "neg" : ""}" style="width:${pct.toFixed(1)}%"></div></div>${price(s.profit_per_hour)}` : '<span class="note">incomplete</span>'}</div></td>
       <td class="num hide-sm">${price(s.profit_per_map)}</td>
       <td class="num hide-sm">${num(s.minutes_per_map, s.minutes_per_map % 1 ? 1 : 0)}</td>
@@ -104,7 +101,7 @@ function render(d) {
     tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
   });
   const tpl = strats.filter(s => s.status === "template").length;
-  document.getElementById("strat-note").textContent = (tpl ? `${tpl} of ${strats.length} strategies still use placeholder numbers. ` : "") + "Click a row for costs, drops and notes.";
+  document.getElementById("strat-note").textContent = (tpl ? `${tpl} of ${strats.length} use placeholder numbers until real drop data is added. ` : "") + "Click a row for costs, drops and notes.";
 
   // Movers: meaningful items only (≥ 10 exalts, real trading depth), ranked by 7-day change.
   // Moves beyond ±300% are almost always thin markets or mispriced listings, so they're left out.

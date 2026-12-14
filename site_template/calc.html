@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calculator · PoE2 Strat Tool</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
@@ -14,8 +12,8 @@
   <div id="banner"></div>
   <div class="page-head">
     <div>
-      <h1>Strategy calculator</h1>
-      <p class="lead">Enter what one map costs and what it drops on average. Profit updates as you type, at this hour's prices.</p>
+      <h1>Calculator</h1>
+      <p class="lead">Enter what one map costs and what it drops on average. Totals use current prices.</p>
     </div>
   </div>
 
@@ -26,27 +24,27 @@
     <div><label class="f" for="start">Start from</label><select class="input" id="start"><option value="">Blank</option></select></div>
   </div>
 
-  <div class="kpis" aria-live="polite">
-    <div class="kpi"><div class="kpi-k">Profit per hour</div><div class="kpi-v" id="pph">–</div><div class="kpi-s" id="pph-s"></div></div>
-    <div class="kpi"><div class="kpi-k">Profit per map</div><div class="kpi-v" id="ppm">–</div><div class="kpi-s" id="ppm-s"></div></div>
-    <div class="kpi"><div class="kpi-k">Cost per map</div><div class="kpi-v" id="cost">–</div></div>
-    <div class="kpi"><div class="kpi-k">Drops per map</div><div class="kpi-v" id="out">–</div></div>
+  <div class="summary" aria-live="polite">
+    <div><div class="sum-k">Profit per hour</div><div class="sum-v" id="pph">–</div><div class="sum-s" id="pph-s"></div></div>
+    <div><div class="sum-k">Profit per map</div><div class="sum-v" id="ppm">–</div><div class="sum-s" id="ppm-s"></div></div>
+    <div><div class="sum-k">Cost per map</div><div class="sum-v" id="cost">–</div></div>
+    <div><div class="sum-k">Drops per map</div><div class="sum-v" id="out">–</div></div>
   </div>
   <p class="warn-text" id="warn" role="status"></p>
 
   <div class="two-col">
-    <section class="panel" aria-labelledby="in-h">
+    <section aria-labelledby="in-h">
       <h2 id="in-h">Costs per map</h2>
       <div class="calc-row calc-head" aria-hidden="true"><span></span><span>Item</span><span>Qty</span><span class="fixed-col">Fixed price</span><span style="text-align:right">Value</span><span></span></div>
       <div id="inputs"></div>
-      <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="addIn">Add cost</button></div>
+      <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="addIn">+ Add cost</button></div>
       <p class="hint">Waystones and tablets you drop yourself: set a fixed price of 0.</p>
     </section>
-    <section class="panel" aria-labelledby="out-h">
+    <section aria-labelledby="out-h">
       <h2 id="out-h">Drops per map</h2>
       <div class="calc-row calc-head" aria-hidden="true"><span></span><span>Item</span><span>Qty</span><span class="fixed-col">Fixed price</span><span style="text-align:right">Value</span><span></span></div>
       <div id="outputs"></div>
-      <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="addOut">Add drop</button></div>
+      <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="addOut">+ Add drop</button></div>
       <p class="hint">Use decimals for rare drops: 0.05 means one in 20 maps.</p>
     </section>
   </div>
@@ -119,7 +117,7 @@ function priceRows(rows) {
 
 function kpi(id, v, signed) {
   $(id).innerHTML = price(v);
-  if (signed) $(id).className = "kpi-v " + (v > 0 ? "up" : v < 0 ? "down" : "");
+  if (signed) $(id).className = "sum-v " + (v > 0 ? "up" : v < 0 ? "down" : "");
 }
 
 function calc() {
