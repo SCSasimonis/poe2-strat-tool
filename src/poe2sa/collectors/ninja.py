@@ -53,7 +53,9 @@ def store_exchange(conn: sqlite3.Connection, league: str, type_: str, now: int, 
         "VALUES(?,?,?,?,?,?,?,?,?)",
         rows,
     )
-    items = (data.get("core") or {}).get("items") or []
+    # Names live in two places: core.items holds the reference currencies
+    # (divine, exalted, chaos); the top-level items list holds every other line.
+    items = ((data.get("core") or {}).get("items") or []) + (data.get("items") or [])
     conn.executemany(
         "INSERT INTO ninja_item_ref(league, item_id, name, category, details_id, icon, updated_at) "
         "VALUES(?,?,?,?,?,?,?) ON CONFLICT(league, item_id) DO UPDATE SET name=excluded.name, "

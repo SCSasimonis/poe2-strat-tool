@@ -60,6 +60,11 @@ def collect(client: SafeClient, conn: sqlite3.Connection, cfg: CxConfig, now: fl
     pages = rows = 0
     reached_end = False
     while pages < cfg.max_pages_per_run:
+        # A digest covers [id, id+1h). GGG only publishes it once that hour has
+        # ended, and asking early returns 404, so never ask for an unfinished hour.
+        if current + HOUR > now:
+            reached_end = True
+            break
         url = f"{cfg.base_url}/{cfg.realm}/{current}"
         data = client.get(url).json()
         next_id = int(data.get("next_change_id", current))
