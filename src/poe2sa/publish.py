@@ -150,7 +150,11 @@ def icon_path(url: str) -> str:
     return f"img/{hashlib.sha1(url.encode()).hexdigest()[:16]}{ext}"
 
 
-def attach_icons(client: SafeClient, site: Path, prices: dict, budget: int) -> dict:
+PRIORITY_ICONS = {"divine orb", "exalted orb", "chaos orb"}
+
+
+def attach_icons(client: SafeClient, site: Path, prices: dict, budget: int,
+                 priority: set[str] | None = None) -> dict:
     """Set prices[name]["img"].
 
     GGG's own image CDN (web.poecdn.com) is linked directly: that is what it is for.
@@ -174,9 +178,11 @@ def attach_icons(client: SafeClient, site: Path, prices: dict, budget: int) -> d
                 p["img"] = rel
                 stats["cached"] += 1
             else:
-                todo.append((p.get("value") or 0, name, url, rel))
+                first = _norm(name) in (priority or set()) or _norm(name) in PRIORITY_ICONS
+                todo.append((first, p.get("value") or 0, name, url, rel))
+    # Reference currencies and items used by strategies first, then most valuable.
     todo.sort(reverse=True)
-    for _, name, url, rel in todo:
+    for _, _, name, url, rel in todo:
         if budget <= 0 or client.breaker_open("assets.poe.ninja"):
             stats["pending"] += 1
             continue
@@ -280,7 +286,9 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
     prices, league, primary, details = current_prices(conn)
     for p in prices.values():
         p["as_of"] = ts
-    icons = attach_icons(client, site, prices, cfg.publish.icon_budget) if prices else {}
+    strategies, errors = load_dir(strategies_dir)
+    wanted = {_norm(l.item) for st in strategies for l in st.inputs + st.outputs}
+    icons = attach_icons(client, site, prices, cfg.publish.icon_budget, wanted) if prices else {}
     client.close()
     stale = False
     if not prices and previous.get("prices"):
@@ -306,7 +314,6 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
 
     lookup = {_norm(n): p["value"] for n, p in prices.items()}
     old = prices_at(history, ts - cfg.publish.trend_days * 86400)
-    strategies, errors = load_dir(strategies_dir)
     ranked = rank([score(s, lookup, old) for s in strategies])
 
     requests = conn.execute(
