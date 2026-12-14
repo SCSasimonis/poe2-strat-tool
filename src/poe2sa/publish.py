@@ -208,16 +208,22 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
 
     previous = _read_json(data / "snapshot.json", {})
     prices, league, primary = current_prices(conn)
+    for p in prices.values():
+        p["as_of"] = ts
     stale = False
     if not prices and previous.get("prices"):
+        # Whole source down: show the last snapshot, marked stale (each price keeps its as_of).
         prices = previous["prices"]
         league = league or previous.get("league")
         primary = primary or previous.get("primary_currency")
         stale = True
     elif prices and previous.get("prices"):
-        # A category that failed this run keeps its last known prices.
+        # Only a category that failed THIS run keeps its last known prices, and
+        # only for a day; anything else that disappeared upstream is dropped.
+        failed = {f.split(":", 1)[1] for f in (sources.get("poe_ninja") or {}).get("failed", [])}
         for name, p in previous["prices"].items():
-            prices.setdefault(name, {**p, "stale": True})
+            if p.get("category") in failed and ts - p.get("as_of", 0) < 86400:
+                prices.setdefault(name, {**p, "stale": True})
 
     history = _read_json(data / "history.json", {})
     if not stale:
