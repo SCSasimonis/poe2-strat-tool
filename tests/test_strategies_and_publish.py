@@ -256,3 +256,16 @@ def test_icon_budget_caps_downloads(tmp_path):
     assert snap["icons"]["downloaded"] == 1 and snap["icons"]["pending"] == 1
     # most valuable item gets its icon first
     assert snap["prices"]["Exalted Orb"].get("img") and not snap["prices"]["Breach Splinter"].get("img")
+
+
+def test_strategy_items_get_icons_first(tmp_path):
+    """Cheap items used by strategies jump the queue ahead of expensive ones."""
+    cfg = make_cfg()
+    cfg.publish.icon_budget = 1
+    ft = FakeTime(1_800_000_000.0)
+    FAKE_NOW["t"] = ft.t
+    ICON_HITS.clear()
+    run(cfg, tmp_path / "site", REPO / "strategies", transport=httpx.MockTransport(fake_server()),
+        clock=ft.clock, sleep=ft.sleep, template_dir=None)
+    # Exalted Orb is a reference currency AND used by the breach template: it goes first.
+    assert ICON_HITS == ["/poe2/items/exalted.webp"]
