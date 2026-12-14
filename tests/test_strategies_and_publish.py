@@ -95,6 +95,9 @@ def fake_server(fail_ninja=False):
             return httpx.Response(200, json={"next_change_id": nxt, "markets": [{
                 "league": "Test League", "market_id": "A|B", "market_pair": ["A", "B"],
                 "volume_traded": {"A": 10, "B": 5}}]})
+        if host == "assets.poe.ninja":
+            ICON_HITS.append(path)
+            return httpx.Response(200, content=b"RIFF....WEBPfake")
         if fail_ninja:
             return httpx.Response(503)
         if path.endswith("/leagues"):
@@ -103,14 +106,26 @@ def fake_server(fail_ninja=False):
         if "exchange" in path:
             items = {"Currency": [("exalted", "Exalted Orb", 0.5)],
                      "Breach": [("breach-splinter", "Breach Splinter", 0.01)]}.get(typ, [])
-            ref = [{"id": i, "name": n} for i, n, _ in items]
+            ref = [{"id": i, "name": n, "image": f"https://assets.poe.ninja/poe2/items/{i}.webp"}
+                   for i, n, _ in items]
             return httpx.Response(200, json={
                 "core": {"primary": "divine", "items": [r for r in ref if r["id"] == "exalted"]},
                 "items": [r for r in ref if r["id"] != "exalted"],
                 "lines": [{"id": i, "primaryValue": v, "volumePrimaryValue": 100,
                            "sparkline": {"totalChange": 4.2, "data": [1, 2]}} for i, _, v in items]})
+        if typ == "UniqueTablets":
+            return httpx.Response(200, json={"lines": [{
+                "id": 7, "name": "Test Tablet", "baseType": "Precursor Tablet", "category": "Tablet",
+                "primaryValue": 3.0, "listingCount": 12, "levelRequired": 65, "detailsId": "test-tablet",
+                "icon": "https://web.poecdn.com/gen/image/abc/Tablet.png",
+                "implicitModifiers": [{"text": "Has (1-2) [Charm] Slots"}],
+                "explicitModifiers": [{"text": "+(10-20) to [Strength|Strength]"}],
+                "flavourText": "Old words\r\nnew lines"}]})
         return httpx.Response(200, json={"lines": []})
     return handler
+
+
+ICON_HITS = []
 
 
 FAKE_NOW = {"t": 0}
@@ -194,3 +209,50 @@ def test_old_names_are_not_carried_forward(tmp_path):
     snap = json.loads((site / "data" / "snapshot.json").read_text())
     assert "old-slug-name" not in snap["prices"]
     assert snap["prices"]["Exalted Orb"]["as_of"] > 0
+
+
+def test_icons_and_item_details(tmp_path):
+    site = tmp_path / "site"
+    ft = FakeTime(1_800_000_000.0)
+    FAKE_NOW["t"] = ft.t
+    ICON_HITS.clear()
+    run(make_cfg(), site, REPO / "strategies", transport=httpx.MockTransport(fake_server()),
+        clock=ft.clock, sleep=ft.sleep, template_dir=None)
+    snap = json.loads((site / "data" / "snapshot.json").read_text())
+    ex = snap["prices"]["Exalted Orb"]
+    # poe.ninja asset icons are downloaded into the site and served locally
+    assert ex["img"].startswith("img/") and (site / ex["img"]).exists()
+    assert "icon" not in ex
+    # GGG's CDN is linked directly, never downloaded
+    assert snap["prices"]["Test Tablet"]["img"].startswith("https://web.poecdn.com/")
+    assert len(ICON_HITS) == 2  # exalted + splinter
+
+    items = json.loads((site / "data" / "items.json").read_text())["items"]
+    t = items["Test Tablet"]
+    assert t["implicit"] == ["Has (1-2) Charm Slots"]
+    assert t["explicit"] == ["+(10-20) to Strength"]
+    assert t["level"] == 65 and t["base"] == "Precursor Tablet"
+    assert "\r" not in t["flavour"]
+
+    # next run: icons already cached, nothing re-downloaded
+    ICON_HITS.clear()
+    ft.t += 3600
+    FAKE_NOW["t"] = ft.t
+    run(make_cfg(), site, REPO / "strategies", transport=httpx.MockTransport(fake_server()),
+        clock=ft.clock, sleep=ft.sleep, template_dir=None)
+    assert ICON_HITS == []
+
+
+def test_icon_budget_caps_downloads(tmp_path):
+    cfg = make_cfg()
+    cfg.publish.icon_budget = 1
+    ft = FakeTime(1_800_000_000.0)
+    FAKE_NOW["t"] = ft.t
+    ICON_HITS.clear()
+    run(cfg, tmp_path / "site", REPO / "strategies", transport=httpx.MockTransport(fake_server()),
+        clock=ft.clock, sleep=ft.sleep, template_dir=None)
+    snap = json.loads((tmp_path / "site" / "data" / "snapshot.json").read_text())
+    assert len(ICON_HITS) == 1
+    assert snap["icons"]["downloaded"] == 1 and snap["icons"]["pending"] == 1
+    # most valuable item gets its icon first
+    assert snap["prices"]["Exalted Orb"].get("img") and not snap["prices"]["Breach Splinter"].get("img")
