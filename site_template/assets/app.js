@@ -43,9 +43,11 @@ const App = (() => {
     }
     return `<span class="price">${num(v)} ${curImg("Divine Orb") || '<span class="cur">div</span>'}</span>`;
   }
-  function change(pct) {
+  // invert: for costs, a rise is bad news, so it's coloured as a loss.
+  function change(pct, invert = false) {
     if (pct == null || !isFinite(pct)) return `<span class="chg flat">–</span>`;
-    const cls = pct > 0.05 ? "up" : pct < -0.05 ? "down" : "flat";
+    const good = invert ? pct < -0.05 : pct > 0.05, bad = invert ? pct > 0.05 : pct < -0.05;
+    const cls = good ? "up" : bad ? "down" : "flat";
     const sign = pct > 0 ? "+" : pct < 0 ? "−" : "";
     return `<span class="chg ${cls}">${sign}${num(Math.abs(pct), Math.abs(pct) >= 100 ? 0 : 1)}%</span>`;
   }
@@ -98,7 +100,7 @@ const App = (() => {
     const link = (href, label, key) => `<a href="${href}"${active === key ? ' aria-current="page"' : ""}>${label}</a>`;
     el.innerHTML = `<div class="topbar-inner">
       <a class="brand" href="./">PoE2 Strat Tool</a>
-      <nav class="nav" aria-label="Main">${link("./", "Strategies", "strategies")}${link("market.html", "Market", "market")}${link("calc.html", "Calculator", "calc")}</nav>
+      <nav class="nav" aria-label="Main">${link("./", "Strategies", "strategies")}${link("trends.html", "Trends", "trends")}${link("market.html", "Market", "market")}${link("calc.html", "Calculator", "calc")}</nav>
       <div class="status" id="status">Loading prices…</div></div>`;
   }
   function status(d) {
@@ -182,7 +184,7 @@ const App = (() => {
   }
 
   // 14-day hourly line chart with crosshair tooltip. One series, so no legend.
-  function lineChart(el, points) {
+  function lineChart(el, points, unit = "div", digits = 3) {
     if (!el) return;
     const pts = points.filter(p => p && p[1] != null);
     if (pts.length < 2) { el.innerHTML = `<div class="chart-empty">History builds up hourly. Check back after a few updates.</div>`; return; }
@@ -196,7 +198,8 @@ const App = (() => {
     const ticks = [lo, (lo + hi) / 2, hi];
     const d = pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
     const day = t => new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Price history line chart">
+    if (unit !== "div") lo = Math.min(lo, 100), hi = Math.max(hi, 100);
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${unit === "div" ? "Price history" : "Index"} line chart">
       ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line-soft)"/>
         <text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--faint)">${num(v)}</text>`).join("")}
       <text x="${L}" y="${H - 6}" font-size="11" fill="var(--faint)">${day(x0)}</text>
@@ -216,7 +219,7 @@ const App = (() => {
       cx.setAttribute("x1", px); cx.setAttribute("x2", px); cx.setAttribute("visibility", "visible");
       cd.setAttribute("cx", px); cd.setAttribute("cy", py); cd.setAttribute("visibility", "visible");
       tip.hidden = false;
-      tip.innerHTML = `${new Date(best[0] * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric" })}: <b>${num(best[1], 3)} div</b>`;
+      tip.innerHTML = `${new Date(best[0] * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric" })}: <b>${num(best[1], digits)}${unit ? " " + esc(unit) : ""}</b>`;
       const left = (px / W) * r.width;
       tip.style.left = `${Math.min(Math.max(left - tip.offsetWidth / 2, 4), r.width - tip.offsetWidth + 8)}px`;
       tip.style.top = `${(py / H) * r.height - 22}px`;
@@ -238,6 +241,6 @@ const App = (() => {
   }
 
   return { esc, norm, num, price, change, ago, icon, spark, sparkChange, header, status, staleBanner, footer,
-           loadSnapshot, loadHistory, loadItems, priceOf, canonical, openItem, itemButton, isUnique, label,
+           loadSnapshot, loadHistory, loadItems, priceOf, canonical, openItem, itemButton, isUnique, label, lineChart,
            get snap() { return snap; } };
 })();
