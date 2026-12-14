@@ -417,3 +417,28 @@ def test_materials_cost_per_map():
 def test_invalid_run_sheet_rejected(bad, msg):
     with pytest.raises(StrategyError, match=msg):
         parse(strat(**bad))
+
+
+def test_atlas_picks_match_the_tree():
+    from poe2sa.strategies import unknown_atlas
+    atlas = json.loads((REPO / "site_template" / "data" / "atlas.json").read_text())
+    strategies, _ = load_dir(REPO / "strategies")
+    assert unknown_atlas(strategies, atlas) == []
+    assert sum(1 for s in strategies if s.atlas_picks) >= 6
+
+
+def test_atlas_data_is_sane():
+    atlas = json.loads((REPO / "site_template" / "data" / "atlas.json").read_text())
+    sizes = {t["key"]: t["points"] for t in atlas["trees"]}
+    # published 1.0 sizes for the league trees
+    assert sizes == {"core": 80, "abyss": 35, "breach": 32, "delirium": 31, "expedition": 24,
+                     "ritual": 36, "temple": 36}
+    nodes = atlas["nodes"]
+    assert all(a in nodes and b in nodes for a, b, *_ in atlas["edges"])
+
+
+def test_bad_atlas_pick_reported():
+    from poe2sa.strategies import unknown_atlas
+    atlas = {"nodes": {"1": {"name": "Lord of the Pit", "choices": ["for each closed Pit"]}}}
+    s = parse(strat(atlas_picks=["Lord of the Pit", "Nope", {"node": "Lord of the Pit", "choice": "zzz"}]))
+    assert unknown_atlas([s], atlas)[0]["atlas"] == ["Nope", "Lord of the Pit (no option matches 'zzz')"]
