@@ -1,0 +1,32 @@
+# TEMPLATE: quantities and times below are placeholders, not measured data.
+
+id: delirium-splinters
+name: Delirium simulacrum splinters
+mechanic: delirium
+status: template
+patch: "1.0"
+minutes_per_map: 6
+variance: mixed
+budget_min: 0
+build_gate: Survives deep delirium fog
+
+atlas:
+  notables: []
+  points: 0
+  planner_url: ""
+
+per_map:
+  inputs:
+    - item: Waystone
+      qty: 1
+      price: 0
+  outputs:
+    - item: Simulacrum Splinter
+      qty: 20               # PLACEHOLDER
+    - item: Exalted Orb
+      qty: 2                # PLACEHOLDER
+
+notes: |
+  How to run it.
+
+sources: []
