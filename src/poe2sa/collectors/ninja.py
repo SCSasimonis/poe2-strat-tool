@@ -68,17 +68,28 @@ def store_exchange(conn: sqlite3.Connection, league: str, type_: str, now: int, 
     return len(rows)
 
 
+def _mod_texts(mods) -> str | None:
+    texts = [m.get("text") for m in (mods or []) if isinstance(m, dict) and m.get("text")]
+    return json.dumps(texts) if texts else None
+
+
 def store_items(conn: sqlite3.Connection, league: str, type_: str, now: int, data: dict) -> int:
     rows = [
         (now, league, type_, str(line.get("id")), line.get("name"), line.get("baseType"),
          line.get("variant"), line.get("primaryValue"), line.get("listingCount"),
-         json.dumps(line.get("sparkLine")) if line.get("sparkLine") is not None else None)
+         json.dumps(line.get("sparkLine")) if line.get("sparkLine") is not None else None,
+         line.get("icon"), line.get("detailsId"), line.get("category"), line.get("levelRequired"),
+         1 if line.get("corrupted") else 0,
+         _mod_texts(line.get("implicitModifiers")), _mod_texts(line.get("explicitModifiers")),
+         line.get("flavourText"))
         for line in data.get("lines") or []
         if line.get("id") is not None
     ]
     conn.executemany(
         "INSERT OR REPLACE INTO ninja_items(fetched_at, league, type, item_id, name, base_type, "
-        "variant, primary_value, listing_count, sparkline_json) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "variant, primary_value, listing_count, sparkline_json, icon, details_id, category, level, "
+        "corrupted, implicit_json, explicit_json, flavour) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         rows,
     )
     return len(rows)
