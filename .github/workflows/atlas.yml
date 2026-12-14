@@ -1,0 +1,35 @@
+name: Update Atlas tree
+
+# Run by hand after a patch changes the Atlas tree. One download, then a commit.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Tree version (as in PoE2DB's URL)"
+        required: true
+        default: "1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install httpx
+      - name: Download the tree
+        env:
+          POE2SA_CONTACT: ${{ vars.POE2SA_CONTACT }}
+        run: python tools/fetch_atlas.py --version "${{ inputs.version }}"
+      - name: Commit it
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add atlas
+          git diff --cached --quiet && echo "No change." && exit 0
+          git commit -m "Atlas tree data ${{ inputs.version }}"
+          git push
