@@ -103,8 +103,10 @@ def fake_server(fail_ninja=False):
         if "exchange" in path:
             items = {"Currency": [("exalted", "Exalted Orb", 0.5)],
                      "Breach": [("breach-splinter", "Breach Splinter", 0.01)]}.get(typ, [])
+            ref = [{"id": i, "name": n} for i, n, _ in items]
             return httpx.Response(200, json={
-                "core": {"primary": "divine", "items": [{"id": i, "name": n} for i, n, _ in items]},
+                "core": {"primary": "divine", "items": [r for r in ref if r["id"] == "exalted"]},
+                "items": [r for r in ref if r["id"] != "exalted"],
                 "lines": [{"id": i, "primaryValue": v, "volumePrimaryValue": 100,
                            "sparkline": {"totalChange": 4.2, "data": [1, 2]}} for i, _, v in items]})
         return httpx.Response(200, json={"lines": []})

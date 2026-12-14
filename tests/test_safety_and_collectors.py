@@ -200,16 +200,22 @@ def test_cx_pagination_stores_rows_and_stops_at_end(conn):
 
     client, _ = make_client(conn, handler, ft=ft)
     result = cx.collect(client, conn, CxConfig(backfill_hours=2), ft.t)
-    assert result["caught_up"] and result["pages"] == 3
-    assert requested == [start, start + 3600, start + 7200]
+    # The current (unfinished) hour is never requested: GGG answers 404 for it.
+    assert result["caught_up"] and result["pages"] == 2
+    assert requested == [start, start + 3600]
     assert conn.execute("SELECT COUNT(*) FROM cx_hourly").fetchone()[0] == 2
     row = conn.execute(
         "SELECT * FROM cx_hourly WHERE currency='Metadata/Items/Currency/A'"
     ).fetchone()
     assert row["volume_traded"] == 120 and row["highest_ratio"] == 5
 
-    # Next run resumes from the saved cursor instead of re-downloading history.
+    # Same hour again: nothing new to ask for, so no request at all.
     requested.clear()
+    cx.collect(client, conn, CxConfig(backfill_hours=2), ft.t)
+    assert requested == []
+
+    # An hour later the next digest is finished: resume from the saved cursor.
+    ft.t += 3600
     cx.collect(client, conn, CxConfig(backfill_hours=2), ft.t)
     assert requested == [start + 7200]
 
@@ -224,9 +230,12 @@ def test_ninja_collect_stores_exchange_and_items(conn):
         if "exchange" in path:
             return httpx.Response(200, json={
                 "core": {"primary": "divine", "items": [{"id": "exalted", "name": "Exalted Orb"}]},
+                # Real responses keep non-reference item names in a top-level list.
+                "items": [{"id": "breach-splinter", "name": "Breach Splinter"}],
                 "lines": [{"id": "exalted", "primaryValue": 0.004, "volumePrimaryValue": 1200.0,
                            "maxVolumeCurrency": "divine", "maxVolumeRate": 250.0,
-                           "sparkline": {"data": [1, 2, 3]}}],
+                           "sparkline": {"data": [1, 2, 3]}},
+                          {"id": "breach-splinter", "primaryValue": 0.01}],
             }, headers={"ETag": f'"{typ}"'})
         return httpx.Response(200, json={"lines": [
             {"id": 1, "name": "Some Tablet", "baseType": "Tablet", "primaryValue": 2.5,
@@ -236,7 +245,8 @@ def test_ninja_collect_stores_exchange_and_items(conn):
     cfg = NinjaConfig(exchange_types=["Currency"], item_types=["PrecursorTablets"])
     out = ninja.collect(client, conn, cfg, 1_800_000_000)
     assert out["league"] == "Test League"
-    assert out["exchange_rows"] == 1 and out["item_rows"] == 1
-    assert conn.execute("SELECT name FROM ninja_item_ref").fetchone()[0] == "Exalted Orb"
-    spark = conn.execute("SELECT sparkline_json FROM ninja_exchange").fetchone()[0]
+    assert out["exchange_rows"] == 2 and out["item_rows"] == 1
+    names = {r[0] for r in conn.execute("SELECT name FROM ninja_item_ref")}
+    assert names == {"Exalted Orb", "Breach Splinter"}
+    spark = conn.execute("SELECT sparkline_json FROM ninja_exchange WHERE item_id='exalted'").fetchone()[0]
     assert json.loads(spark) == {"data": [1, 2, 3]}
