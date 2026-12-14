@@ -77,3 +77,13 @@ materials:
 returns: >-
   No reliable 1.0 numbers yet. In earlier leagues Catalysts were the steadiest income and rings and minion belts
   from the Genesis Tree the biggest jackpots.
+
+atlas_picks:
+  - {node: Breeding Program, choice: Lavish}
+  - Hiveblood Quantity
+  - Wombgift Quantity
+  - {node: Shape the Chains, choice: Effectiveness of Rare Breach}
+  - Moment of Risk
+  - Diverse Control
+  - Growing Wealth
+  - Flesh Flower

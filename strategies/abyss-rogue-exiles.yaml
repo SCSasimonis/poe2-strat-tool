@@ -83,3 +83,18 @@ materials:
   - {item: Waystone, priced: false, note: "Self-sustained from maps"}
 
 returns: The guide gives no measured returns yet.
+
+atlas_picks:   # exact node names; "choice" is a phrase from the option to pick
+  - {node: Balance of Power, choice: Amanamu}
+  - {node: Lord of the Pit, choice: for each closed Pit}
+  - {node: Vile Treasures, choice: Omens}
+  - Unholy Influence
+  - Dark Bloodlines
+  - Blessing of the Source
+  - Shadow of Undeath
+  - Sprawling Rupture
+  - From Below
+  - Dark Depths
+  - Ghastly Relics
+  - Strange Aversions
+  - Close to the Surface

@@ -27,6 +27,7 @@ direction, not total profit.
 | `how_to_run` | no | ordered list of steps for one map or run |
 | `pick_up`, `skip`, `mistakes` | no | lists of short lines |
 | `materials` | no | what a map uses up, for the cost table: `item`, `qty`, `uses` (maps one item lasts, e.g. 10 for a tablet), `optional`, `priced: false` for things poe.ninja doesn't list, `note` |
+| `atlas_picks` | no | Atlas nodes the guide recommends, by exact in-game name: `- Lord of the Pit`, or `- {node: Balance of Power, choice: Amanamu}` where `choice` is a phrase from the option to pick. A name shared by several small nodes selects all of them. The site draws the tree with these picks and the shortest path to them; tests check every name against `site_template/data/atlas.json` |
 | `run_unit` | no | `map` (default), `run` or `craft`: what the cost is "per" |
 | `returns` | no | what guides report about earnings, with who said it |
 | `atlas`, `notes` | no | free-form |

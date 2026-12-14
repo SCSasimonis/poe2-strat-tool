@@ -41,8 +41,12 @@ atlas:
 
 setup:
   atlas:
-    - Waystone drops from map bosses (take these first)
-  atlas_notes: The guide points to its endgame guide for the full tree and names no notables beyond the Waystone-from-boss nodes.
+    - Eons of Contamination
+    - Eons of Escalation
+    - Eons of Domination
+    - Adaptive Biology
+    - Mutating Monsters
+  atlas_notes: The guide says to take the core-tree notables that add Waystones from map bosses first, without naming them; these five are the ones that do. Its endgame guide covers the rest of the tree.
   atlas_master: Jado raises Lineage Support drops and reveals anomaly maps; Doryani can open nearby maps and reveal a Citadel after a powerful boss.
   tablets: Tablets with Waystone drop chance for travel maps. Delirium tablets on boss maps add Simulacrum Splinters.
   waystones: Fragment drops scale with the Waystone's own drop chance, not with the tablet's Waystones-found modifier, so run your highest drop-chance Waystones in Citadels.
@@ -73,3 +77,10 @@ materials:
 returns: >-
   Not measured in 1.0 yet. A full set of three Crisis Fragments sells for about 3.6 Divines and an assembled
   Origin Core for about 3.9; in past leagues fragment prices rose about four to seven times from week one to week four.
+
+atlas_picks:   # core-tree notables that add Waystones from map bosses
+  - Eons of Contamination
+  - Eons of Escalation
+  - Eons of Domination
+  - Adaptive Biology
+  - Mutating Monsters

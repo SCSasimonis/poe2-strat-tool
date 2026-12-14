@@ -91,3 +91,19 @@ materials:
 returns: >-
   No fixed numbers. Players report a good Rite chain paying for its Head and tablets many times over, mostly
   from two or three top omens or a chase unique.
+
+atlas_picks:
+  - Reborn in Shadow
+  - Bring Forth the Unseen
+  - Royal Tithe
+  - Hour of the Nameless
+  - Ongoing Chants
+  - Umbral Gathering
+  - Tempting Offers
+  - Traveller's Woe
+  - Spreading Darkness
+  - Mysterious Rites
+  - {node: Invigorated Sacrifices, choice: increased number of Favours}
+  - Prayer and Pledge
+  - Patient Devotion
+  - Magnanimous Offerings

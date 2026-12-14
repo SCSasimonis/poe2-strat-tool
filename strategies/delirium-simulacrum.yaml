@@ -44,7 +44,6 @@ setup:
     - I know your childhood fears...
     - The mirrors... the mirrors!
     - Is that the best you've got?!
-    - I'm not afraid of you!
     - Come on! Face me!
     - You can't just wake up from this one.
     - You thought you were free?
@@ -80,3 +79,16 @@ materials:
   - {item: Waystone (level 75+), priced: false, note: "Self-sustained"}
 
 returns: The guide gives no per-map or per-hour figures; it mentions Splinters coming in stacks of 300 on the Simulacrum route.
+
+atlas_picks:
+  - You can't scare me anymore!
+  - Is this about me... or you?
+  - I see your true nature now!
+  - Recurring Nightmares
+  - I know your childhood fears...
+  - The mirrors... the mirrors!
+  - Is that the best you've got?!
+  - Come on! Face me!
+  - You can't just wake up from this one.
+  - You thought you were free?
+  - There's nowhere to hide...

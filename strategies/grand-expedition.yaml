@@ -76,3 +76,9 @@ materials:
 returns: >-
   Only anecdotal so far. Fubgun estimated 20+ raw Divines from 3 to 4 hours on day two of 1.0,
   without tracking the session, and players report about one Divine per ten yellow chests.
+
+atlas_picks:
+  - {node: Steady Development, choice: Remnant}
+  - Strategic Advantage
+  - {node: Double or Nothing, choice: Will not add Runic}
+  - {node: Cultivate the Sea, choice: Water}
