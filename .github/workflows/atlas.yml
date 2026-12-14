@@ -25,11 +25,13 @@ jobs:
         env:
           POE2SA_CONTACT: ${{ vars.POE2SA_CONTACT }}
         run: python tools/fetch_atlas.py --version "${{ inputs.version }}"
+      - name: Build the site's copy
+        run: python tools/build_atlas.py "atlas/source-${{ inputs.version }}.json" site_template/data/atlas.json
       - name: Commit it
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add atlas
+          git add atlas site_template/data/atlas.json
           git diff --cached --quiet && echo "No change." && exit 0
           git commit -m "Atlas tree data ${{ inputs.version }}"
           git push
