@@ -33,6 +33,22 @@ class Entry:
 
 
 @dataclass
+class Material:
+    """Something a map (or run) uses up, for the cost-per-map estimate."""
+    item: str
+    qty: float = 1.0          # how many go into one map
+    uses: float = 1.0         # maps one item lasts (tablets: 10)
+    optional: bool = False    # shown, but not in the cost total
+    priced: bool = True       # False: not on poe.ninja (Waystones, Baryas); shown without a price
+    price: float | None = None  # fixed price override, in divine
+    note: str = ""
+
+    @property
+    def per_map(self) -> float:
+        return self.qty / self.uses
+
+
+@dataclass
 class Strategy:
     id: str
     name: str
@@ -52,10 +68,19 @@ class Strategy:
     guides: list[dict] = field(default_factory=list)
     atlas: dict = field(default_factory=dict)
     notes: str = ""
+    setup: dict = field(default_factory=dict)
+    how_to_run: list[str] = field(default_factory=list)
+    pick_up: list[str] = field(default_factory=list)
+    skip: list[str] = field(default_factory=list)
+    mistakes: list[str] = field(default_factory=list)
+    materials: list[Material] = field(default_factory=list)
+    run_unit: str = "map"
+    returns: str = ""
     file: str = ""
 
     def all_items(self) -> list[str]:
         out = [i for e in self.drops + self.inputs for i in e.items] + list(self.lottery)
+        out += [m.item for m in self.materials if m.priced]
         return list(dict.fromkeys(out))
 
 
@@ -100,6 +125,37 @@ def _entries(raw, where: str, required: bool) -> list[Entry]:
     return out
 
 
+def _strings(raw, where: str) -> list[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or not all(isinstance(x, str) for x in raw):
+        raise StrategyError(f"{where} must be a list of text lines")
+    return [x.strip() for x in raw]
+
+
+def _materials(raw) -> list[Material]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise StrategyError("materials must be a list")
+    out = []
+    for i, m in enumerate(raw):
+        if not isinstance(m, dict) or not m.get("item"):
+            raise StrategyError(f"materials[{i}] needs an 'item'")
+        qty, uses = m.get("qty", 1), m.get("uses", 1)
+        if not isinstance(qty, (int, float)) or qty < 0:
+            raise StrategyError(f"materials[{i}] qty must be a number >= 0")
+        if not isinstance(uses, (int, float)) or uses <= 0:
+            raise StrategyError(f"materials[{i}] uses must be a number > 0")
+        price = m.get("price")
+        if price is not None and (not isinstance(price, (int, float)) or price < 0):
+            raise StrategyError(f"materials[{i}] price must be a number >= 0")
+        out.append(Material(str(m["item"]).strip(), float(qty), float(uses), bool(m.get("optional", False)),
+                            bool(m.get("priced", True)), None if price is None else float(price),
+                            str(m.get("note", "")).strip()))
+    return out
+
+
 def parse(data: dict, file: str = "") -> Strategy:
     if not isinstance(data, dict):
         raise StrategyError("file must contain a mapping")
@@ -141,8 +197,30 @@ def parse(data: dict, file: str = "") -> Strategy:
         investment=str(data.get("investment", "")), build_needs=str(data.get("build_needs", "")),
         backers=backers, youtube_query=str(pop.get("youtube_query", "")),
         guides=guides, atlas=data.get("atlas") or {}, notes=str(data.get("notes", "")).strip(),
+        setup=_setup(data.get("setup")),
+        how_to_run=_strings(data.get("how_to_run"), "how_to_run"),
+        pick_up=_strings(data.get("pick_up"), "pick_up"), skip=_strings(data.get("skip"), "skip"),
+        mistakes=_strings(data.get("mistakes"), "mistakes"),
+        materials=_materials(data.get("materials")),
+        run_unit=str(data.get("run_unit", "map")), returns=str(data.get("returns", "")).strip(),
         file=file,
     )
+
+
+SETUP_KEYS = {"atlas", "atlas_notes", "atlas_master", "tablets", "waystones", "other"}
+
+
+def _setup(raw) -> dict:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise StrategyError("setup must be a mapping")
+    unknown = set(raw) - SETUP_KEYS
+    if unknown:
+        raise StrategyError(f"unknown setup keys: {', '.join(sorted(unknown))}")
+    if "atlas" in raw:
+        _strings(raw["atlas"], "setup.atlas")
+    return raw
 
 
 def load_dir(folder: str | Path) -> tuple[list[Strategy], list[dict]]:

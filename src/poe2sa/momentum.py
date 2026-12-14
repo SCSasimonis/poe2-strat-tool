@@ -59,7 +59,7 @@ class PriceBook:
         """
         w = _index_weights(prices, None, None)
         entries = [Entry(n, [n], wt) for n, wt in w.items()]
-        out = {}
+        out = {"daily": _daily_series(prices, w) if len(w) >= 10 else []}
         for win in WINDOWS:
             b = basket(self, entries, win) if len(entries) >= 10 else {"pct": None}
             self.market[win] = None if b["pct"] is None else 1 + b["pct"] / 100
@@ -236,8 +236,27 @@ def score_strategy(s: Strategy, book: PriceBook, prices: dict) -> dict:
         p = prices.get(real) or {}
         lottery.append({"name": real, "value": p.get("value"), "img": p.get("img"),
                         "change": {w: _r(book.change(name, w, True)) for w in WINDOWS}})
+    materials, total, missing = [], 0.0, []
+    for m in s.materials:
+        real = book.names.get(_norm(m.item), m.item)
+        p = prices.get(real) or {}
+        unit = m.price if m.price is not None else (p.get("value") if m.priced else None)
+        cost = None if unit is None else unit * m.per_map
+        if cost is not None and not m.optional:
+            total += cost
+        elif cost is None and m.priced and not m.optional:
+            missing.append(m.item)
+        materials.append({"item": real, "qty": m.qty, "uses": m.uses, "per_map": round(m.per_map, 4),
+                          "optional": m.optional, "priced": m.priced, "unit": unit, "cost": cost,
+                          "img": p.get("img"), "note": m.note,
+                          "change": {w: _r(book.change(m.item, w)) for w in WINDOWS} if m.priced else None})
     return {
         "id": s.id, "name": s.name, "mechanic": s.mechanic, "tier": s.tier,
+        "setup": s.setup, "how_to_run": s.how_to_run, "pick_up": s.pick_up, "skip": s.skip,
+        "mistakes": s.mistakes, "returns": s.returns, "run_unit": s.run_unit,
+        "materials": materials, "cost_per_map": round(total, 5), "cost_missing": missing,
+        "daily": {"drops": _daily_series(prices, _flat_weights(s.drops, book, prices)),
+                  "costs": _daily_series(prices, _flat_weights(s.inputs, book, prices))},
         "summary": s.summary, "coverage": s.coverage, "coverage_note": s.coverage_note,
         "investment": s.investment, "build_needs": s.build_needs, "cost_share": s.cost_share,
         "backers": s.backers, "youtube_query": s.youtube_query, "guides": s.guides,
@@ -247,6 +266,16 @@ def score_strategy(s: Strategy, book: PriceBook, prices: dict) -> dict:
         "inputs": _item_rows(book, s.inputs, prices),
         "lottery": lottery,
     }
+
+
+def _flat_weights(entries: list[Entry], book: PriceBook, prices: dict) -> dict[str, float]:
+    """Entry weights spread over their items, keyed by the display name in prices."""
+    out = {}
+    for e in entries:
+        names = [book.names[_norm(n)] for n in e.items if _norm(n) in book.names]
+        for n in names:
+            out[n] = out.get(n, 0.0) + e.weight / len(names)
+    return out
 
 
 SIGNAL_ORDER = {"rising": 0, "squeeze": 1, "crowding": 2, "steady": 3, "cooling": 4,
