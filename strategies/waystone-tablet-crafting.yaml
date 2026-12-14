@@ -1,0 +1,35 @@
+id: waystone-tablet-crafting
+name: Waystone and tablet crafting
+mechanic: crafting
+tier: C
+summary: Craft and sell rare tablets and waystones with basic currency.
+investment: Medium
+build_needs: None
+coverage: partial
+coverage_note: Crafted waystones aren't priced; rare precursor tablets are, so the sale side tracks those.
+cost_share: 0.5
+
+drops:
+  - label: Rare precursor tablets
+    items: [Abyss Tablet (Rare), Delirium Tablet (Rare), Ritual Tablet (Rare), Breach Tablet (Rare), Irradiated Tablet (Rare), Expedition Tablet (Rare)]
+    weight: 1
+
+inputs:
+  - item: Orb of Alchemy
+    weight: 0.3
+  - item: Regal Orb
+    weight: 0.2
+  - item: Exalted Orb
+    weight: 0.3
+  - item: Vaal Orb
+    weight: 0.2
+
+lottery: []
+
+popularity:
+  backers:
+    - {name: UncoveringExile, rating: C}
+  youtube_query: poe2 waystone crafting profit
+
+guides:
+  - {site: ConquestCapped, title: Waystone crafting, url: "https://conquestcapped.com/guides/path-of-exile-2/waystone-crafting/", updated: 2026-12}

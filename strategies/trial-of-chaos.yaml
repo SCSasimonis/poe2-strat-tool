@@ -1,0 +1,30 @@
+id: trial-of-chaos
+name: Trial of Chaos
+mechanic: trials
+tier: B
+summary: Run Inscribed Ultimatums for trial rewards, Fates and currency; a lost run loses them.
+investment: Low
+build_needs: Knows the trial
+coverage: partial
+coverage_note: Inscribed Ultimatums and most trial rewards aren't priced on poe.ninja; only Fates and currency are tracked.
+cost_share: 0.2
+
+drops:
+  - label: Fates
+    items: [Victorious Fate, Deadly Fate, Cowardly Fate]
+    weight: 0.6
+  - label: Currency
+    items: [Chaos Orb, Exalted Orb, Orb of Annulment]
+    weight: 0.4
+
+inputs: []
+
+lottery: [The Trialmaster's Reliquary Key]
+
+popularity:
+  backers:
+    - {name: Zilax, rating: B}
+  youtube_query: poe2 trial of chaos farming
+
+guides:
+  - {site: ConquestCapped, title: Trial of Chaos farming, url: "https://conquestcapped.com/guides/path-of-exile-2/trial-of-chaos-farming/", updated: 2026-12}

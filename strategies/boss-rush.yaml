@@ -1,0 +1,40 @@
+id: boss-rush
+name: Pinnacle and map boss rush
+mechanic: bossing
+tier: A
+summary: Rush map bosses and pinnacles for Crisis Fragments, Origin keys and Lineage supports.
+investment: Medium
+build_needs: Strong single target, few deaths
+cost_share: 0.1
+
+drops:
+  - item: Weathered Crisis Fragment
+    weight: 0.2
+  - item: Ancient Crisis Fragment
+    weight: 0.15
+  - item: Faded Crisis Fragment
+    weight: 0.15
+  - item: Origin Spark
+    weight: 0.15
+  - item: Origin Cradle
+    weight: 0.1
+  - label: Lineage supports
+    items: [Garukhan's Resolve, Uhtred's Augury, Uhtred's Omen, Uhtred's Rite]
+    weight: 0.25
+
+inputs: []   # Waystones aren't priced on poe.ninja
+
+lottery: [Rakiata's Flow, Uhtred's Exodus, Atziri's Communion]
+
+popularity:
+  backers:
+    - {name: UncoveringExile, rating: "Ranks it highest"}
+    - {name: Zilax, rating: "A to B"}
+  youtube_query: poe2 boss rush farming
+
+guides:
+  - {site: ConquestCapped, title: Boss rush farming, url: "https://conquestcapped.com/guides/path-of-exile-2/boss-rush-farming/", updated: 2026-12}
+  - {site: Mobalytics, title: "lundburgerr: Atlas rushing farming strategy", url: "https://mobalytics.gg/poe-2/guides/atlas-rushing-farming-strategy", updated: 2026-09}
+
+atlas:
+  notes: Waystones with high drop chance; castles and commanders speed up reaching boss maps.

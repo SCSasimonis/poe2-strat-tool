@@ -1,0 +1,44 @@
+id: ritual-nameless
+name: Ritual and the Rite of the Nameless
+mechanic: ritual
+tier: A
+summary: Clear Ritual altars and buy omens from the tribute shop; Head of the King opens the Rite.
+investment: Medium
+build_needs: Kills many bosses in a row
+cost_share: 0.2
+
+drops:
+  - item: Omen of Whittling
+    weight: 0.2
+  - label: Annulment omens
+    items: [Omen of Sinistral Annulment, Omen of Dextral Annulment]
+    weight: 0.2
+  - label: Erasure omens
+    items: [Omen of Sinistral Erasure, Omen of Dextral Erasure]
+    weight: 0.2
+  - item: Head of the King
+    weight: 0.15
+  - label: Other omens
+    items: [Omen of Chaotic Effectiveness, Omen of Sinistral Necromancy, Omen of Putrefaction, Omen of Dextral Crystallisation]
+    weight: 0.25
+
+inputs:
+  - label: Ritual tablets
+    items: [Ritual Tablet (Normal), Ritual Tablet (Magic)]
+    weight: 0.6
+  - item: Head of the King
+    weight: 0.4
+
+lottery: [Omen of Chance]
+
+popularity:
+  backers:
+    - {name: Fubgun, rating: "Strong early mechanic"}
+    - {name: UncoveringExile, rating: "Close to Abyss"}
+    - {name: Pidzam, rating: "A lottery"}
+    - {name: Zilax, rating: B}
+  youtube_query: poe2 ritual farming
+
+guides:
+  - {site: ConquestCapped, title: Ritual farming, url: "https://conquestcapped.com/guides/path-of-exile-2/ritual-farming/", updated: 2026-12}
+  - {site: Mobalytics, title: Ritual guide, url: "https://mobalytics.gg/poe-2/guides/ritual", updated: 2026-07}

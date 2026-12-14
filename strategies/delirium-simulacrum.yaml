@@ -1,0 +1,36 @@
+id: delirium-simulacrum
+name: Delirium and Simulacrum
+mechanic: delirium
+tier: B
+summary: Push deep fog with Delirium tablets for liquid emotions and Simulacrum Splinters.
+investment: Medium
+build_needs: Strong enough for deep fog
+cost_share: 0.25
+
+drops:
+  - item: Concentrated Liquid Isolation
+    weight: 0.3
+  - item: Potent Liquid Contempt
+    weight: 0.15
+  - label: Other liquid emotions
+    items: [Concentrated Liquid Suffering, Concentrated Liquid Fear, Potent Liquid Ferocity, Liquid Despair, Potent Liquid Melancholy, Liquid Disgust, Liquid Paranoia]
+    weight: 0.35
+  - item: Simulacrum Splinter
+    weight: 0.2
+
+inputs:
+  - label: Delirium tablets
+    items: [Delirium Tablet (Normal), Delirium Tablet (Magic)]
+    weight: 1
+
+lottery: []
+
+popularity:
+  backers:
+    - {name: Pidzam, rating: "D at start, A to S later"}
+    - {name: Zilax, rating: "B (Simulacrum C)"}
+    - {name: Fubgun, rating: "Not early"}
+  youtube_query: poe2 delirium farming
+
+guides:
+  - {site: ConquestCapped, title: Delirium farming, url: "https://conquestcapped.com/guides/path-of-exile-2/delirium-farming/", updated: 2026-12}

@@ -1,0 +1,28 @@
+id: trial-of-sekhemas
+name: Trial of the Sekhemas
+mechanic: trials
+tier: B
+summary: Run Djinn Barya for trial rewards and sell third-ascendancy carries.
+investment: Low
+build_needs: Strong character that knows the rooms
+coverage: partial
+coverage_note: Most income is ascendancy carries, which aren't a market item; Djinn Barya isn't priced.
+cost_share: 0.2
+
+drops:
+  - label: Currency
+    items: [Chaos Orb, Exalted Orb, Orb of Annulment]
+    weight: 1
+
+inputs: []
+
+lottery: []
+
+popularity:
+  backers:
+    - {name: UncoveringExile, rating: "Higher than most"}
+    - {name: Zilax, rating: C}
+  youtube_query: poe2 sekhemas farming
+
+guides:
+  - {site: ConquestCapped, title: Sekhemas rewards farming, url: "https://conquestcapped.com/guides/path-of-exile-2/sekhemas-rewards-farming/", updated: 2026-12}

@@ -1,0 +1,42 @@
+id: abyss-rogue-exiles
+name: Abyss and Rogue Exiles
+mechanic: abyss
+tier: S
+summary: Fast-clear Abyss with cheap tablets for Abyss omens and bones.
+investment: Low
+build_needs: Any build with fast clear
+cost_share: 0.15
+
+drops:
+  - item: Omen of Light
+    weight: 0.4
+  - item: Omen of Abyssal Echoes
+    weight: 0.2
+  - item: Ancient Jawbone
+    weight: 0.15
+  - label: Preserved bones
+    items: [Preserved Cranium, Preserved Collarbone, Preserved Rib, Preserved Jawbone, Gnawed Jawbone]
+    weight: 0.25
+
+inputs:
+  - label: Abyss tablets
+    items: [Abyss Tablet (Normal), Abyss Tablet (Magic)]
+    weight: 1
+
+lottery: []
+
+popularity:
+  backers:
+    - {name: Fubgun, rating: "Day-one farm"}
+    - {name: Zilax, rating: "S with Rogue Exiles"}
+    - {name: UncoveringExile, rating: "Easiest for new players"}
+    - {name: Pidzam, rating: "Around B"}
+  youtube_query: poe2 abyss farming
+
+guides:
+  - {site: ConquestCapped, title: Abyss farming, url: "https://conquestcapped.com/guides/path-of-exile-2/abyss-farming/", updated: 2026-12}
+  - {site: Mobalytics, title: "Perra: Abyss farm atlas tree (0.5)", url: "https://mobalytics.gg/poe-2/profile/perra/atlas-trees/my-atlas-tree", updated: 2026-06}
+
+atlas:
+  tablets: Cheap Abyss tablets
+  notes: Ulaman Abysses can give currency chests.

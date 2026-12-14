@@ -1,0 +1,36 @@
+id: breach
+name: Breach
+mechanic: breach
+tier: B
+summary: Open Breaches with Hiveblood tablets for Breachlord Sacs, catalysts and Genesis Tree jewellery.
+investment: Low
+build_needs: Fast clear in open maps
+cost_share: 0.15
+coverage_note: Genesis Tree rings, belts and amulets are rares, which poe.ninja doesn't price.
+
+drops:
+  - item: Breachlord Sac
+    weight: 0.45
+  - item: Breachstone
+    weight: 0.15
+  - label: Catalysts
+    items: [Reaver Catalyst, Sibilant Catalyst, Esh's Catalyst, Xoph's Catalyst, Tul's Catalyst, Necrotic Catalyst, Chayula's Catalyst, Uul-Netol's Catalyst, Flesh Catalyst, Neural Catalyst, Carapace Catalyst, Skittering Catalyst, Adaptive Catalyst]
+    weight: 0.4
+
+inputs:
+  - label: Breach tablets
+    items: [Breach Tablet (Normal), Breach Tablet (Magic)]
+    weight: 1
+
+lottery: [Breachlord's Amalgam, Breachlord's Rift]
+
+popularity:
+  backers:
+    - {name: Zilax, rating: "A for fast builds"}
+    - {name: Pidzam, rating: "A for fast builds"}
+    - {name: Fubgun, rating: "Middle pick"}
+    - {name: UncoveringExile, rating: "C for most players"}
+  youtube_query: poe2 breach farming
+
+guides:
+  - {site: ConquestCapped, title: Breach farming, url: "https://conquestcapped.com/guides/path-of-exile-2/breach-farming/", updated: 2026-12}

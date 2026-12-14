@@ -1,0 +1,39 @@
+id: atziri-temple
+name: Atziri's Temple
+mechanic: temple
+tier: C
+summary: Run the Temple with crystals and tablets for Vaal currency, soul cores and Atziri lineage gems.
+investment: Medium
+build_needs: Fast mapping; knows the rooms
+cost_share: 0.2
+coverage_note: Temple crystals aren't priced, so costs only track tablets.
+
+drops:
+  - item: Vaal Cultivation Orb
+    weight: 0.25
+  - label: Vaal infusers
+    items: [Vaal Blacksmith's Infuser, Vaal Armourer's Infuser, Vaal Catalysing Infuser]
+    weight: 0.3
+  - label: Atziri soul cores
+    items: [Atziri's Soul Core of Vitality, Atziri's Soul Core of Devotion, Atziri's Soul Core of Alacrity, Atziri's Soul Core of Inoculation]
+    weight: 0.2
+  - label: Atziri lineage supports
+    items: [Atziri's Impatience, Atziri's Allure]
+    weight: 0.25
+
+inputs:
+  - label: Temple tablets
+    items: [Temple Tablet (Normal), Temple Tablet (Magic)]
+    weight: 1
+
+lottery: [Atziri's Communion]
+
+popularity:
+  backers:
+    - {name: Pidzam, rating: B}
+    - {name: Zilax, rating: D}
+    - {name: Fubgun, rating: "Only if you know it"}
+  youtube_query: poe2 atziri temple farming
+
+guides:
+  - {site: ConquestCapped, title: Temple farming, url: "https://conquestcapped.com/guides/path-of-exile-2/temple-farming/", updated: 2026-12}

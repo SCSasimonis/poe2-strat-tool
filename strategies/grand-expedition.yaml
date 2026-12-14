@@ -1,0 +1,39 @@
+id: grand-expedition
+name: Grand Expedition
+mechanic: expedition
+tier: S
+summary: Run Logbooks and alched T15 Waystones for chest currency and Perfect Flux.
+investment: Low (Logbooks and alched Waystones)
+build_needs: Any build for chest runs; tanky for long Remnant chains
+cost_share: 0.25
+
+drops:
+  - item: Perfect Flux
+    weight: 0.4
+  - label: Raw currency from chests
+    items: [Chaos Orb, Exalted Orb, Orb of Annulment, Greater Exalted Orb, Greater Chaos Orb]
+    weight: 0.6
+
+inputs:
+  - item: Expedition Logbook
+    weight: 0.6
+  - item: Orb of Alchemy
+    weight: 0.4
+
+lottery: []
+
+popularity:
+  backers:
+    - {name: Fubgun, rating: "Early currency farm"}
+    - {name: Zilax, rating: S}
+    - {name: Pidzam, rating: S}
+    - {name: UncoveringExile, rating: "Own tier, just below boss rush"}
+  youtube_query: poe2 expedition farming
+
+guides:
+  - {site: ConquestCapped, title: Expedition farming atlas, url: "https://conquestcapped.com/guides/path-of-exile-2/expedition-farming-atlas/", updated: 2026-12}
+  - {site: ConquestCapped, title: 1.0 farming tier list, url: "https://conquestcapped.com/guides/path-of-exile-2/farming-tier-list/", updated: 2026-12}
+
+atlas:
+  tablets: none
+  notes: No tablets or monster juice; Logbooks plus Tier 15 Waystones.
