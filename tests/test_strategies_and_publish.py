@@ -390,3 +390,30 @@ def test_scores_are_relative_to_the_whole_market():
     book = PriceBook(prices, h, NOW)
     book.set_market(prices)
     assert score_strategy(parse(strat()), book, prices)["drops"][0]["change"]["7d"] > 50
+
+
+def test_materials_cost_per_map():
+    s = parse(strat(materials=[
+        {"item": "Tablet", "qty": 2, "uses": 10},
+        {"item": "Sac", "qty": 1, "optional": True},
+        {"item": "Waystone", "priced": False, "note": "self-sustained"},
+    ], how_to_run=["Run it"], setup={"tablets": "Two"}))
+    prices = px(Sac=1.2, Tablet=1.0)
+    r = score_strategy(s, PriceBook(prices, {}, NOW), prices)
+    assert r["cost_per_map"] == pytest.approx(0.2)          # optional sac left out
+    tab, sac, way = r["materials"]
+    assert tab["cost"] == pytest.approx(0.2) and sac["cost"] == pytest.approx(1.2)
+    assert way["unit"] is None and way["change"] is None
+    assert r["how_to_run"] == ["Run it"] and r["setup"]["tablets"] == "Two"
+    assert unknown_items([s], ["sac", "cat a", "cat b", "tablet", "big ring"]) == []  # unpriced not checked
+
+
+@pytest.mark.parametrize("bad,msg", [
+    ({"materials": [{"qty": 1}]}, "item"),
+    ({"materials": [{"item": "X", "uses": 0}]}, "uses"),
+    ({"how_to_run": "do it"}, "how_to_run"),
+    ({"setup": {"tablet": "x"}}, "setup"),
+])
+def test_invalid_run_sheet_rejected(bad, msg):
+    with pytest.raises(StrategyError, match=msg):
+        parse(strat(**bad))
