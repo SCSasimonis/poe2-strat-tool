@@ -178,3 +178,19 @@ def test_publish_end_to_end(tmp_path):
     state3 = json.loads((site / "data" / "state.json").read_text())
     ninja_health = next(r for r in state3["source_health"] if r["host"] == "poe.ninja")
     assert ninja_health["consecutive_errors"] == 1  # persisted for the next run's breaker
+
+
+def test_old_names_are_not_carried_forward(tmp_path):
+    """A price that vanished upstream (e.g. a renamed item) must not live on forever."""
+    site = tmp_path / "site"
+    (site / "data").mkdir(parents=True)
+    (site / "data" / "snapshot.json").write_text(json.dumps({"prices": {
+        "old-slug-name": {"value": 1.0, "category": "Currency", "as_of": 1},
+    }}))
+    ft = FakeTime(1_800_000_000.0)
+    FAKE_NOW["t"] = ft.t
+    run(make_cfg(), site, REPO / "strategies", transport=httpx.MockTransport(fake_server()),
+        clock=ft.clock, sleep=ft.sleep, template_dir=None)
+    snap = json.loads((site / "data" / "snapshot.json").read_text())
+    assert "old-slug-name" not in snap["prices"]
+    assert snap["prices"]["Exalted Orb"]["as_of"] > 0
