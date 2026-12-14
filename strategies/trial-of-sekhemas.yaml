@@ -26,3 +26,32 @@ popularity:
 
 guides:
   - {site: ConquestCapped, title: Sekhemas rewards farming, url: "https://conquestcapped.com/guides/path-of-exile-2/sekhemas-rewards-farming/", updated: 2026-12}
+
+run_unit: run
+setup:
+  other: Djinn Barya level 75+ for full four-floor runs with Zarokh; 65+ also drops Incense and Vase Relics, Coffers need 78+, and The Last Flame only works in a level 80 Trial. Most runs take 20 to 30 minutes.
+  atlas_notes: No Atlas setup. Put Relics in the Relic Locker (Ctrl-click) so every character in the league can use them.
+
+how_to_run:
+  - Check each room's Affliction first; rooms without a purple border are safest.
+  - "Pick the reward next: Merchants first, an Honour shrine when Honour is low, Fountains when Sacred Water is low, Keys over Caches."
+  - Choose the room type last; Escape and Ritual are quick, Hourglass is slow, Gauntlet is riskiest.
+  - Spend Sacred Water before opening the next floor's door, which locks the Merchant.
+  - Save a Gold Key for floor 4.
+  - Go back through cleared rooms for stragglers and chests.
+
+pick_up:
+  - Relics with high Honour Resistance or Key mods
+  - Grand Spectrum, Time-Lost and regular jewels
+  - Zarokh's rings, Sandstorm Visage, Against the Darkness, Temporalis
+skip:
+  - Ahkeli shrines when Honour is high
+mistakes:
+  - Leaving through a portal, which locks you out of the Trial
+  - Joining a party mid-run and inheriting its lost Honour
+  - Fighting at range when melee would cost less Honour
+
+materials:
+  - {item: Djinn Barya, priced: false, note: "One per run; 75+ Baryas sell best, so running them has a cost"}
+
+returns: The guide gives no figures. Ascendancy carries are the other income, at about half a Divine for a third-ascendancy slot and falling.

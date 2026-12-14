@@ -23,7 +23,16 @@ direction, not total profit.
 | `popularity.backers` | no | list of `{name, rating}` for creators who recommend it |
 | `popularity.youtube_query` | no | search phrase for the YouTube popularity job |
 | `guides` | no | list of `{site, title, url, updated}`; link guides, don't copy them |
+| `setup` | no | `atlas` (list of notables), `atlas_notes`, `atlas_master`, `tablets`, `waystones`, `other` |
+| `how_to_run` | no | ordered list of steps for one map or run |
+| `pick_up`, `skip`, `mistakes` | no | lists of short lines |
+| `materials` | no | what a map uses up, for the cost table: `item`, `qty`, `uses` (maps one item lasts, e.g. 10 for a tablet), `optional`, `priced: false` for things poe.ninja doesn't list, `note` |
+| `run_unit` | no | `map` (default), `run` or `craft`: what the cost is "per" |
+| `returns` | no | what guides report about earnings, with who said it |
 | `atlas`, `notes` | no | free-form |
+
+Each strategy gets its own page (`strategy.html?id=<id>`) built from these fields.
+Write the run sheet in your own words from the guides you link; don't paste guide text.
 
 Weights are shares: they're rescaled to add up to 1, so `3` and `1` mean 75% and 25%.
 A group's items count equally inside the group's weight.

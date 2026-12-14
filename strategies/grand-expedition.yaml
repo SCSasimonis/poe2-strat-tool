@@ -37,3 +37,42 @@ guides:
 atlas:
   tablets: none
   notes: No tablets or monster juice; Logbooks plus Tier 15 Waystones.
+
+run_unit: run
+setup:
+  atlas:
+    - Steady Development (extra Remnant)
+    - Strategic Advantage (Impact)
+    - Double or Nothing (Nothing)
+    - Cultivate the Sea (Water or Mountain)
+  atlas_notes: Fill the core tree with generic item rarity and biome nodes. Leave wisp, Strongbox, Essence and Rogue Exile nodes alone.
+  atlas_master: Doryani, for Stitch the Flesh (one extra revive).
+  tablets: None needed.
+  waystones: Tier 15 is the target (Tier 6 is the minimum for Grand Expeditions). Alch every one; add Exalted Orbs for rarity once you can afford them. Low tiers pay less and don't drop Greater or Perfect orbs.
+
+how_to_run:
+  - Open a Grand Expedition on an alched Tier 15 Waystone.
+  - Place explosives to hit every yellow currency chest in the region.
+  - Look at each Remnant and only take the ones worth about a Divine or more.
+  - Skip Remnants that offer a couple of Chaos or Exalted Orbs, and don't chain Remnants together.
+  - If the region has nothing worth blowing up, set off one explosive near the start and move on.
+
+pick_up:
+  - Everything from yellow currency chests
+  - Remnant boons your character doesn't have yet
+skip:
+  - Cheap Remnants
+  - Wisp, Strongbox, Essence and Rogue Exile content
+mistakes:
+  - Chaining Remnants on a build that can't take the extra danger
+  - Running low-tier maps, which don't drop Greater or Perfect currency
+
+materials:
+  - {item: Expedition Logbook, qty: 1, note: "One per Grand Expedition"}
+  - {item: Orb of Alchemy, qty: 1, note: "On every Tier 15 Waystone"}
+  - {item: Exalted Orb, qty: 2, optional: true, note: "Extra rarity once you can afford it"}
+  - {item: Waystone (Tier 15), priced: false, note: "Self-sustained from maps"}
+
+returns: >-
+  Only anecdotal so far. Fubgun estimated 20+ raw Divines from 3 to 4 hours on day two of 1.0,
+  without tracking the session, and players report about one Divine per ten yellow chests.

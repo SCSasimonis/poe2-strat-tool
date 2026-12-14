@@ -37,3 +37,36 @@ popularity:
 
 guides:
   - {site: ConquestCapped, title: Temple farming, url: "https://conquestcapped.com/guides/path-of-exile-2/temple-farming/", updated: 2026-12}
+
+run_unit: run
+setup:
+  atlas_notes: Finish the core Atlas tree, then the Temple's own tree from the Vaal Ruins questline.
+  tablets: Three tablets with extra Temple crystal chance; cheap ones are enough.
+  waystones: As many modifiers as your build survives.
+  other: Red Temple crystals drop from Temple circle monsters, about five or six per map. A full Atziri run needs 12.
+
+how_to_run:
+  - Run maps with crystal tablets until you have 12 crystals.
+  - In the Vaal Ruins, build a straight path toward Atziri with themed rooms on its sides.
+  - Build a branch to the Architect, kill him and use his medallion.
+  - Place the key room at his console and finish the path to Atziri.
+  - Kill Atziri and collect the drops.
+  - Add a currency or gem room near the Architect only if crystals are left over.
+
+pick_up:
+  - Atziri's drops (Temple currency, Divine Orbs, uniques such as Atziri's Splendour)
+  - Lineage Supports
+  - Gem-crafting currency
+skip:
+  - Side rooms that cut into the main path
+mistakes:
+  - Placing rooms badly and wasting crystals
+  - Selling Temple currency in the first days, when it's often worth less
+
+materials:
+  - {item: Temple Tablet (Magic), qty: 3, uses: 10, note: "Extra crystal chance; about two maps per Atziri run"}
+  - {item: Temple crystals, qty: 12, priced: false, note: "Farmed in maps, not bought"}
+
+returns: >-
+  From the previous league: Pidzam reported one to two Divines per Atziri run, about one Divine every eight to
+  nine minutes on a fast build. 1.0 prices move fast, so treat it as a rough guide.

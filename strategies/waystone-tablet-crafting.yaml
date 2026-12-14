@@ -33,3 +33,32 @@ popularity:
 
 guides:
   - {site: ConquestCapped, title: Waystone crafting, url: "https://conquestcapped.com/guides/path-of-exile-2/waystone-crafting/", updated: 2026-12}
+
+run_unit: craft
+setup:
+  other: "Currency by tier (Fubgun's order): Transmutation then Alchemy on Tiers 1 to 5, Alchemy on every Waystone for Tiers 6 to 13, Exalted Orbs up to five mods on Tiers 14 and 15. Stop at five mods, since a sixth removes the revive."
+  tablets: "Tablet mods that sell: Ritual omen chance, reroll or deferral cost and more Tribute; more Simulacrum Splinters for Delirium; more Hiveblood for Breach; extra Temple crystal chance. Abyss tablets are rarely worth crafting."
+
+how_to_run:
+  - Pick a tablet type with a mod buyers want (see Setup).
+  - Roll it with your basic currency and keep the hits.
+  - Price the finished tablet against the cost of the currency you spent.
+  - Sell the hits and reuse the misses yourself.
+
+pick_up:
+  - Tablets you'd run anyway, as crafting bases
+skip:
+  - Crafting Waystones to sell; running a good Waystone yourself usually pays more
+mistakes:
+  - Spending Exalted Orbs on low-tier Waystones
+  - Running 6-mod Waystones on a character that still dies
+  - Hoarding gold instead of buying from Doryani
+
+materials:
+  - {item: Orb of Alchemy, qty: 1, note: "Per item crafted"}
+  - {item: Exalted Orb, qty: 2, note: "Per item crafted"}
+  - {item: Vaal Orb, qty: 1, optional: true, note: "Only on a finished item"}
+
+returns: >-
+  The guide argues against crafting to sell: the Chaotic omens used for sellable Waystones are gone, so a
+  sellable roll is down to chance. UncoveringExile rates it C at league start.

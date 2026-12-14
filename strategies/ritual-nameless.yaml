@@ -42,3 +42,52 @@ popularity:
 guides:
   - {site: ConquestCapped, title: Ritual farming, url: "https://conquestcapped.com/guides/path-of-exile-2/ritual-farming/", updated: 2026-12}
   - {site: Mobalytics, title: Ritual guide, url: "https://mobalytics.gg/poe-2/guides/ritual", updated: 2026-07}
+
+setup:
+  atlas:
+    - Reborn in Shadow
+    - Bring Forth the Unseen
+    - Royal Tithe
+    - Hour of the Nameless
+    - Ongoing Chants
+    - Umbral Gathering
+    - Tempting Offers
+    - Traveller's Woe
+    - Spreading Darkness
+    - Mysterious Rites
+    - Invigorated Sacrifices (Contrition)
+    - Prayer and Pledge
+    - Patient Devotion
+    - Magnanimous Offerings
+  atlas_notes: Take From the Mists, Between Two Worlds and Ancient Enmities late. Skip Royal Lenience unless you keep running out of Tribute for deferrals. Points come one per map around Caer Tarth, from the questline, and three per Bodach kill.
+  atlas_master: Jado, to boost tablet effects; Doryani for general map juice.
+  tablets: "Ritual Precursor Tablets have 10 uses and add one altar each. Best mods: extra Favour rerolls and higher chance for Favours to be omens; then reduced reroll or deferral cost and more Tribute. Budget path: start with one reduced-deferral tablet; the omen farm runs Freedom of Faith plus two omen-chance tablets."
+  waystones: Corrupted high-tier Waystones with 20%+ pack size and monster rarity, area level 79+ for the rarest omens. Avoid mods your build can't take, since revived monsters keep them.
+
+how_to_run:
+  - Slot the tablets and run a pack-size Waystone.
+  - Do the boss-arena and Summoning Circle altars first.
+  - In the Favour shop, reroll for omens, defer the expensive ones until their price drops, and keep a Tribute reserve.
+  - Offer the rest to the King and use or sell the Heads.
+  - When you have a Head of the King, run a Rite of the Nameless chain; Attrition on the last maps of the chain.
+
+pick_up:
+  - Omens
+  - Heads of the King
+  - Cheap uniques you need
+skip:
+  - Repetition on Invigorated Sacrifices
+mistakes:
+  - Skipping altars, which throws away most of the profit
+  - Standing still inside the circle
+  - Spending all your Tribute and missing a big deferred offer (keep about 2,000 spare when belt hunting)
+
+materials:
+  - {item: Ritual Tablet (Magic), qty: 2, uses: 10, note: "Omen-chance tablets"}
+  - {item: Freedom of Faith, qty: 1, uses: 10, note: "Doubles rerolls for slightly higher Favour prices; use count assumed"}
+  - {item: Head of the King, qty: 1, optional: true, note: "One per Rite of the Nameless chain"}
+  - {item: Waystone (corrupted, high tier), priced: false, note: "Self-sustained"}
+
+returns: >-
+  No fixed numbers. Players report a good Rite chain paying for its Head and tablets many times over, mostly
+  from two or three top omens or a chase unique.

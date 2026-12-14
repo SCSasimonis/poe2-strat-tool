@@ -34,3 +34,46 @@ popularity:
 
 guides:
   - {site: ConquestCapped, title: Breach farming, url: "https://conquestcapped.com/guides/path-of-exile-2/breach-farming/", updated: 2026-12}
+
+setup:
+  atlas:
+    - Breeding Program (Lavish)
+    - Hiveblood Quantity and Wombgift Quantity small nodes
+    - "Shape the Chains: Empower Rares"
+    - Moment of Risk
+    - Diverse Control
+    - Growing Wealth (for Catalysts)
+    - Flesh Flower (once)
+  atlas_notes: Optional picks are Frantic Invasion, Study the Chains and Essence Transference. Skip Reactive Hiveseeding.
+  tablets: >-
+    Breach Tablets have 10 uses; "of the Flow" (30 to 60% more Hiveblood) is the only mod a Hiveblood farm needs. The Waystone sets the slot count: 0 to 2 mods allow one tablet, 3 to 5 allow two, 6+ allow three.
+  waystones: Any map works, but take a 6-modifier Waystone to open the third tablet slot, at the highest tier your build handles, on an open layout. Rarity and pack size add currency, not Hiveblood.
+  other: Don't slot tablets in Stronghold maps.
+
+how_to_run:
+  - Run the outer ring of the map, killing every monster once to fill the bar.
+  - Go back to the centre and kill the stabilised rares.
+  - Clear every Breach in the map.
+  - Take the Hiveblood to the Genesis Tree and hatch Wombgifts.
+  - Sell Catalysts in bulk.
+
+pick_up:
+  - Catalysts
+  - Valuable Wombgifts
+  - Breachlord Sacs (sell them if you won't fight Xesht)
+skip:
+  - Hives in normal maps
+mistakes:
+  - Buying pack-size or rarity tablets when only Hiveblood quantity matters
+  - Hatching high-level Signet or Ornate Wombgifts that would sell for more
+  - Letting Hiveblood pass the 100,000 storage cap
+
+materials:
+  - {item: Breach Tablet (Magic), qty: 3, uses: 10, note: "\"of the Flow\" tablets on a 6-mod Waystone"}
+  - {item: Orb of Alchemy, qty: 1, note: "To roll the Waystone"}
+  - {item: Exalted Orb, qty: 2, note: "To reach six modifiers"}
+  - {item: Waystone, priced: false, note: "Self-sustained"}
+
+returns: >-
+  No reliable 1.0 numbers yet. In earlier leagues Catalysts were the steadiest income and rings and minion belts
+  from the Genesis Tree the biggest jackpots.

@@ -34,3 +34,49 @@ popularity:
 
 guides:
   - {site: ConquestCapped, title: Delirium farming, url: "https://conquestcapped.com/guides/path-of-exile-2/delirium-farming/", updated: 2026-12}
+
+setup:
+  atlas:
+    - You can't scare me anymore!
+    - Is this about me... or you? (needed for Splinters)
+    - I see your true nature now!
+    - Recurring Nightmares (Always the Same for a steady bank, Always Different for bigger spreads)
+    - I know your childhood fears...
+    - The mirrors... the mirrors!
+    - Is that the best you've got?!
+    - I'm not afraid of you!
+    - Come on! Face me!
+    - You can't just wake up from this one.
+    - You thought you were free?
+    - There's nowhere to hide...
+  atlas_notes: Take Are you sure you want to do that?, These demons are all your own..., Get out of my head! and I'm not alone anymore! late. Isn't it tempting? only if you always kill the boss. Fill the 18 Grand Mirror Chance nodes last.
+  tablets: One Delirium Tablet (10 uses) per map plus one for another mechanic. Three or more Delirium Tablets can stop Breach, Expedition, Abyss and Ritual from appearing. Best mods are Splinter stack size, Fracturing Mirrors, Mirror Shards and Delirium pack size. Clear Skies (5 uses) stops the fog fading but makes the map harder.
+  waystones: Level 75+ maps for Splinters, with monster rarity and pack size. Save your best Waystones until the fog bank reaches 200%.
+
+how_to_run:
+  - Spawn a Grand Mirror, using cheap tablets on maps you pass through and killing bosses inside Delirium.
+  - Spread the fog toward layouts you like.
+  - Build the bank by killing rares and uniques, using tablets and Waystones that add rares.
+  - At 100% a Simulacrum appears; keep pushing to 200%.
+  - At 200%, run your best Waystones and tablets.
+
+pick_up:
+  - Simulacrum Splinters and Simulacrums
+  - Liquid and Potent emotions
+  - Delirium Tablets
+skip:
+  - Stopping inside the fog
+  - Good tablets on a fresh bank
+mistakes:
+  - Leaving the fog; about five seconds outside ends the encounter
+  - Forgetting Is this about me... or you?, so no Splinters drop
+  - Running three or more Delirium Tablets
+
+materials:
+  - {item: Delirium Tablet (Magic), qty: 1, uses: 10, note: "One per map"}
+  - {item: Abyss Tablet (Magic), qty: 1, uses: 10, optional: true, note: "A second mechanic alongside"}
+  - {item: Clear Skies, qty: 1, uses: 5, optional: true, note: "Fog doesn't fade; harder map"}
+  - {item: Orb of Alchemy, qty: 1, note: "On the Waystone"}
+  - {item: Waystone (level 75+), priced: false, note: "Self-sustained"}
+
+returns: The guide gives no per-map or per-hour figures; it mentions Splinters coming in stacks of 300 on the Simulacrum route.

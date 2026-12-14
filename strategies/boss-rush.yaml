@@ -38,3 +38,38 @@ guides:
 
 atlas:
   notes: Waystones with high drop chance; castles and commanders speed up reaching boss maps.
+
+setup:
+  atlas:
+    - Waystone drops from map bosses (take these first)
+  atlas_notes: The guide points to its endgame guide for the full tree and names no notables beyond the Waystone-from-boss nodes.
+  atlas_master: Jado raises Lineage Support drops and reveals anomaly maps; Doryani can open nearby maps and reveal a Citadel after a powerful boss.
+  tablets: Tablets with Waystone drop chance for travel maps. Delirium tablets on boss maps add Simulacrum Splinters.
+  waystones: Fragment drops scale with the Waystone's own drop chance, not with the tablet's Waystones-found modifier, so run your highest drop-chance Waystones in Citadels.
+  other: Citadel bosses need a build that kills Tier 15 map bosses. Failable maps are Halls, Jade Isles, Sacred Reservoir, Derelict Mansion and Sealed Vault.
+
+how_to_run:
+  - Finish the storyline and unlock castle teleports.
+  - Clear toward Citadels and Halls on the Atlas, running travel maps on the way.
+  - Run each Citadel or Hall on your best drop-chance Waystone.
+  - "Kill the boss: Iron Citadel (Count Geonor) drops the Ancient Crisis Fragment, Copper Citadel (Jamanra) the Faded one, and Stone Citadel (Doryani) the Weathered one. Patriarch Halls drop the Origin Spark, Matriarch Halls the Origin Cradle."
+  - Sell the fragments, or keep a full set of three Crisis Fragments to fight the pinnacle.
+  - Repeat.
+
+pick_up:
+  - Crisis Fragments, Origin Spark and Origin Cradle
+  - Lineage Supports and boss uniques
+skip:
+  - Slow side content on travel maps
+mistakes:
+  - Running Citadels on low drop-chance Waystones
+  - Dying in a failable map and losing the boss
+
+materials:
+  - {item: Orb of Alchemy, qty: 1, note: "Tiers 6 to 13"}
+  - {item: Exalted Orb, qty: 3, optional: true, note: "Tiers 14 and 15: up to five modifiers"}
+  - {item: Waystone, priced: false, note: "Self-sustained; the drop-chance ones matter most"}
+
+returns: >-
+  Not measured in 1.0 yet. A full set of three Crisis Fragments sells for about 3.6 Divines and an assembled
+  Origin Core for about 3.9; in past leagues fragment prices rose about four to seven times from week one to week four.

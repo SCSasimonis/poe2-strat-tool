@@ -40,3 +40,46 @@ guides:
 atlas:
   tablets: Cheap Abyss tablets
   notes: Ulaman Abysses can give currency chests.
+
+setup:
+  atlas:
+    - Balance of Power (Amanamu for omens, Ulaman for currency chests)
+    - Lord of the Pit
+    - Vile Treasures (set to Omens)
+    - Unholy Influence
+    - Dark Bloodlines
+    - Blessing of the Source
+    - Shadow of Undeath
+    - Sprawling Rupture
+    - From Below
+    - Dark Depths
+    - Ghastly Relics
+    - Strange Aversions
+    - Close to the Surface
+  atlas_notes: The Abyss tree has 35 points; spend the first 20 reaching Vile Treasures and Balance of Power on Amanamu.
+  tablets: Abyss Precursor Tablets give a guaranteed Abyss for 10 maps and can roll up to 4 modifiers once the Arbiter is dead. Unforeseen Consequences adds 14 to 18 Abysses.
+  waystones: Look for Abyssal overrun, Abysses leading to an Abyssal Boss, item quantity, and rarity or monster effectiveness (the last only counts inside Depths with Close to the Surface).
+
+how_to_run:
+  - Slot your Abyss tablets and run the Waystone.
+  - Follow each Abyss crack and close every pit; Lord of the Pit makes each pit count more.
+  - Kill the rares that climb out, then take the Depths when they open.
+  - On the Amanamu setup, pick up every omen; on Ulaman, open the currency chests.
+  - Sell omens and bones in bulk on the Currency Exchange.
+
+pick_up:
+  - Omens of Light and Abyssal Echoes
+  - Ancient and Preserved bones
+  - Currency chests (Ulaman setup)
+skip:
+  - Low-value magic items from Abyss packs
+mistakes:
+  - Taking the omen setup on a build that struggles with dense rare packs; the Ulaman chest setup needs less damage
+
+materials:
+  - {item: Abyss Tablet (Magic), qty: 2, uses: 10, note: "Two slotted tablets, 10 maps each"}
+  - {item: Unforeseen Consequences, qty: 1, uses: 10, optional: true, note: "Adds 14 to 18 Abysses; use count assumed"}
+  - {item: Orb of Alchemy, qty: 1, note: "On the Waystone"}
+  - {item: Waystone, priced: false, note: "Self-sustained from maps"}
+
+returns: The guide gives no measured returns yet.

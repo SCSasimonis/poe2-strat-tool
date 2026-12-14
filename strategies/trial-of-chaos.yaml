@@ -28,3 +28,31 @@ popularity:
 
 guides:
   - {site: ConquestCapped, title: Trial of Chaos farming, url: "https://conquestcapped.com/guides/path-of-exile-2/trial-of-chaos-farming/", updated: 2026-12}
+
+run_unit: run
+setup:
+  other: Inscribed Ultimatums drop from monsters from Act 3 onward and in maps. Area level 65+ Ultimatums give endgame Soul Cores.
+  atlas_notes: No Atlas setup needed.
+
+how_to_run:
+  - Start at 10 rounds; bosses come every third room.
+  - Read the next encounter on the choice screen before picking a modifier.
+  - Use the Well before each boss.
+  - Open the rare reward chest after each room.
+  - Move up to 30 rounds only after clearing 10 without close calls; it triples both time and risk.
+
+pick_up:
+  - Currency and Soul Cores from pending rewards
+  - The Trialmaster's unique (The Adorned is the chase)
+skip:
+  - Wager of Rerolling and Wager of Rarity once a Divine Orb is pending
+mistakes:
+  - Taking a modifier your build can't survive
+  - Not leaving when all three choices are bad
+  - Stacking five or six Ruin from Stalking Shade
+  - Trusting capped resistances against Reduced Resistances V, which takes 55% off
+
+materials:
+  - {item: Inscribed Ultimatum, priced: false, note: "One per run; level 75+ keys sell best, so running them has a cost"}
+
+returns: Not in the guide; pending rewards are lost on death, so protect a good run.
