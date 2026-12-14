@@ -37,7 +37,7 @@
     <div class="table-wrap"><div class="panel-head">Rising</div><ul class="mover-list" id="up"></ul></div>
     <div class="table-wrap"><div class="panel-head">Falling</div><ul class="mover-list" id="down"></ul></div>
   </div>
-  <p class="note">Items worth at least 10 exalts with steady trading. Click any item for its details and price history.</p>
+  <p class="note">Items worth at least 10 exalts with steady trading; extreme swings from thin markets are left out. Click any item for its details and price history.</p>
 </main>
 <footer class="foot" id="foot"></footer>
 <script src="assets/app.js"></script>
@@ -106,11 +106,15 @@ function render(d) {
   const tpl = strats.filter(s => s.status === "template").length;
   document.getElementById("strat-note").textContent = (tpl ? `${tpl} of ${strats.length} strategies still use placeholder numbers. ` : "") + "Click a row for costs, drops and notes.";
 
-  // Movers: meaningful items only (≥ 10 exalts, enough trading), ranked by 7-day change.
+  // Movers: meaningful items only (≥ 10 exalts, real trading depth), ranked by 7-day change.
+  // Moves beyond ±300% are almost always thin markets or mispriced listings, so they're left out.
   const ex = App.priceOf("Exalted Orb");
   const floor = ex ? ex.value * 10 : 0.05;
-  const pool = Object.entries(d.prices || {}).filter(([n, p]) => !p.stale && p.value >= floor && sparkChange(p.spark) != null
-    && (p.kind === "item" ? (p.listings || 0) >= 10 : (p.volume || 0) >= 5));
+  const pool = Object.entries(d.prices || {}).filter(([n, p]) => {
+    const c = sparkChange(p.spark);
+    return !p.stale && p.value >= floor && c != null && Math.abs(c) <= 300 && c > -95
+      && (p.kind === "item" ? (p.listings || 0) >= 20 : (p.volume || 0) >= 10);
+  });
   pool.sort((a, b) => sparkChange(b[1].spark) - sparkChange(a[1].spark));
   const row = ([n, p]) => `<li>${itemButton(n, App.label(p.category))}<span class="num">${price(p.value)}</span><span class="num">${change(sparkChange(p.spark))}</span></li>`;
   document.getElementById("up").innerHTML = pool.filter(([, p]) => sparkChange(p.spark) > 0).slice(0, 8).map(row).join("") || `<li class="note">No clear risers this week.</li>`;
