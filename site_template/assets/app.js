@@ -100,7 +100,7 @@ const App = (() => {
     const link = (href, label, key) => `<a href="${href}"${active === key ? ' aria-current="page"' : ""}>${label}</a>`;
     el.innerHTML = `<div class="topbar-inner">
       <a class="brand" href="./">PoE2 Strat Tool</a>
-      <nav class="nav" aria-label="Main">${link("./", "Strategies", "strategies")}${link("trends.html", "Trends", "trends")}${link("market.html", "Market", "market")}${link("calc.html", "Calculator", "calc")}</nav>
+      <nav class="nav" aria-label="Main">${link("./", "Strategies", "strategies")}${link("trends.html", "Trends", "trends")}${link("atlas.html", "Atlas", "atlas")}${link("market.html", "Market", "market")}${link("calc.html", "Calculator", "calc")}</nav>
       <div class="status" id="status">Loading prices…</div></div>`;
   }
   function status(d) {
