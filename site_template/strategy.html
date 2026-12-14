@@ -15,6 +15,7 @@
 </main>
 <footer class="foot" id="foot"></footer>
 <script src="assets/app.js"></script>
+<script src="assets/atlas.js"></script>
 <script>
 "use strict";
 const { esc, num, price, change, icon, itemButton } = App;
@@ -143,6 +144,33 @@ function trendChart(s, market, gen) {
   <p class="note">Value index in divine, 100 on the first day of the league; daily figures from poe.ninja. Hover a point for its value.</p>`;
 }
 
+// ---------- Atlas tree: one view per tree the picks touch ----------
+async function atlasEmbed(s) {
+  const box = document.getElementById("atlas-embed");
+  try {
+    const d = await Atlas.load();
+    const { ids, missing } = Atlas.resolve(d, s.atlas_picks);
+    const trees = d.trees.filter(t => [...ids].some(id => d.nodes[id].tree === t.key));
+    if (!trees.length) { box.remove(); return; }
+    let cur = trees[0].key;
+    const render = async () => {
+      box.innerHTML = `<div class="atlas-embed-head">
+          ${trees.length > 1 ? `<div class="seg" role="group" aria-label="Tree">${trees.map(t => `<button type="button" data-t="${t.key}" aria-pressed="${t.key === cur}">${esc(t.label)}</button>`).join("")}</div>` : `<h3 class="sub-h">${esc(trees[0].label)} Atlas tree</h3>`}
+          <span class="note" id="atlas-pts"></span>
+          <a href="atlas.html?tree=${cur}&strategy=${encodeURIComponent(s.id)}">Open on the Atlas page</a></div>
+        <div class="atlas-frame small" id="atlas-view"></div>
+        ${missing.length ? `<p class="note">Not found in the ${esc(d.version)} tree: ${missing.map(esc).join(", ")}.</p>` : ""}`;
+      const v = await Atlas.mount(document.getElementById("atlas-view"), { tree: cur, picks: s.atlas_picks, compact: true });
+      const here = [...ids].filter(id => d.nodes[id].tree === cur).length;
+      document.getElementById("atlas-pts").textContent = `${here} picks from the guide, ${v.points} of ${v.total} points with the path to them. Highlighted nodes are allocated.`;
+      box.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { cur = b.dataset.t; render(); });
+    };
+    await render();
+  } catch (e) {
+    box.innerHTML = `<p class="note">The Atlas tree didn't load.</p>`;
+  }
+}
+
 // ---------- page ----------
 function setupBlock(s) {
   const st = s.setup || {};
@@ -179,12 +207,12 @@ function render(d, s) {
       </div>
     </div>
     <nav class="s-toc" aria-label="On this page">
-      <a href="#run">How to run it</a><a href="#setup">Setup</a><a href="#costs">Costs</a><a href="#drops">Drops</a><a href="#trend">Price trend</a>
+      <a href="#run">How to run it</a><a href="#setup">${s.atlas_picks && s.atlas_picks.length ? "Atlas tree and setup" : "Setup"}</a><a href="#costs">Costs</a><a href="#drops">Drops</a><a href="#trend">Price trend</a>
     </nav>
     <div class="s-grid">
       <div class="s-main">
         ${section("How to run it", list(s.how_to_run, true) + pickSkip, "run")}
-        ${section("Setup", setupBlock(s), "setup")}
+        ${section("Setup", (s.atlas_picks && s.atlas_picks.length ? `<div id="atlas-embed"></div>` : "") + setupBlock(s), "setup")}
         ${section(`What it costs per ${esc(unit)}`, s.materials.length ? costTable(s) : `<p class="note">No materials listed.</p>`, "costs")}
         ${section("What it drops", dropsTable(s), "drops")}
         ${section("Price trend", trendChart(s, (d.market || {}).daily, d.generated_at), "trend")}
@@ -203,6 +231,7 @@ function render(d, s) {
           <p class="note"><a href="${REPO}${esc(s.file)}" target="_blank" rel="noopener">Edit this strategy on GitHub</a></p></section>
       </aside>
     </div>`;
+  if (s.atlas_picks && s.atlas_picks.length) atlasEmbed(s);
   if (s.materials.length) {
     recalc();
     document.querySelector(".cost-table tbody").addEventListener("input", () => { recalc(); document.getElementById("head-cost").innerHTML = document.getElementById("cost-total").innerHTML; });
