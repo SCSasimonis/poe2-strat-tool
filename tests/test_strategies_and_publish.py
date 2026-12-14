@@ -1,4 +1,4 @@
-"""Offline tests for strategy scoring and the hourly publish job."""
+"""Offline tests for the strategy catalog, momentum scoring and the hourly publish job."""
 import json
 from pathlib import Path
 
@@ -6,69 +6,157 @@ import httpx
 import pytest
 
 from poe2sa.config import config_from_dict
+from poe2sa.momentum import PriceBook, basket, mechanic_indexes, rank, score_strategy, signal
 from poe2sa.publish import run
-from poe2sa.strategies import StrategyError, load_dir, parse, rank, score
+from poe2sa.strategies import StrategyError, load_dir, parse, unknown_items
 
 REPO = Path(__file__).resolve().parents[1]
+DAY = 86400
+NOW = 1_800_000_000
 
 
 def strat(**over):
     base = {
-        "id": "test-strat", "name": "Test", "mechanic": "breach", "status": "draft",
-        "minutes_per_map": 6,
-        "per_map": {
-            "inputs": [{"item": "Waystone", "qty": 1, "price": 0.5}],
-            "outputs": [{"item": "Breach Splinter", "qty": 100}, {"item": "Exalted Orb", "qty": 2}],
-        },
+        "id": "test-strat", "name": "Test", "mechanic": "breach", "tier": "B",
+        "drops": [{"item": "Sac", "weight": 3}, {"label": "Cats", "items": ["Cat A", "Cat B"], "weight": 1}],
+        "inputs": [{"item": "Tablet", "weight": 1}],
+        "cost_share": 0.2,
+        "lottery": ["Big Ring"],
     }
     base.update(over)
     return base
 
 
-# ---------------------------------------------------------------- strategies
+def hist(*pairs):
+    """name -> [(days_ago, value, volume)] -> history.json shape."""
+    return {"series": {n: [[NOW - d * DAY, v, vol] for d, v, vol in pts] for n, pts in pairs}}
+
+
+def px(**vals):
+    return {n.replace("_", " "): {"value": v, "kind": "exchange", "volume": 100, "category": "Breach"}
+            for n, v in vals.items()}
+
+
+# ---------------------------------------------------------------- catalog
 
 def test_repo_strategy_files_are_valid():
     strategies, errors = load_dir(REPO / "strategies")
     assert errors == []
-    assert len(strategies) >= 2
+    assert len(strategies) == 10
+    for s in strategies:  # weights are shares
+        assert sum(e.weight for e in s.drops) == pytest.approx(1)
 
 
-@pytest.mark.parametrize("bad, msg", [
-    ({"status": "done"}, "status"),
-    ({"minutes_per_map": 0}, "minutes_per_map"),
-    ({"id": "Bad Id"}, "id"),
-    ({"per_map": {"outputs": []}}, "outputs"),
-    ({"per_map": {"outputs": [{"item": "X", "qty": -1}]}}, "qty"),
+@pytest.mark.parametrize("bad,msg", [
+    ({"tier": "Z"}, "tier"),
+    ({"drops": []}, "drops"),
+    ({"drops": [{"item": "X"}]}, "weight"),
+    ({"drops": [{"items": ["X", "Y"], "weight": 1}]}, "label"),
+    ({"id": "a"}, "id"),
+    ({"coverage": "most"}, "coverage"),
+    ({"per_map": {}}, "v1"),
 ])
 def test_invalid_strategies_rejected(bad, msg):
     with pytest.raises(StrategyError, match=msg):
         parse(strat(**bad))
 
 
-def test_score_math_and_price_override():
+def test_unknown_item_names_reported():
     s = parse(strat())
-    prices = {"breach splinter": 0.01, "exalted orb": 0.5}
-    r = score(s, prices)
-    # outputs 100*0.01 + 2*0.5 = 2.0 ; input 0.5 -> 1.5 per map ; 6 min -> 15 per hour
-    assert r["output_value"] == pytest.approx(2.0)
-    assert r["input_cost"] == pytest.approx(0.5)
-    assert r["profit_per_map"] == pytest.approx(1.5)
-    assert r["profit_per_hour"] == pytest.approx(15.0)
-    assert r["complete"] and r["missing_prices"] == []
+    bad = unknown_items([s], ["sac", "Cat A", "Tablet", "Big Ring"])
+    assert bad == [{"file": "", "id": "test-strat", "items": ["Cat B"]}]
 
 
-def test_missing_price_marks_incomplete_and_ranks_last():
-    a = score(parse(strat(id="strat-a")), {"breach splinter": 0.01})          # exalted missing
-    b = score(parse(strat(id="strat-b")), {"breach splinter": 0.001, "exalted orb": 0.01})
-    assert not a["complete"] and a["missing_prices"] == ["Exalted Orb"]
-    assert [r["id"] for r in rank([a, b])] == ["strat-b", "strat-a"]
+# ---------------------------------------------------------------- momentum
 
-
-def test_trend_against_older_prices():
+def test_basket_uses_history_and_weights():
     s = parse(strat())
-    now = {"breach splinter": 0.01, "exalted orb": 0.5}     # 1.5 per map
-    week_ago = {"breach splinter": 0.005, "exalted orb": 0.5}  # 1.0 per map
-    assert score(s, now, week_ago)["trend_pct"] == pytest.approx(50.0)
+    prices = px(Sac=1.2, Cat_A=0.2, Cat_B=0.1, Tablet=1.0)
+    h = hist(("Sac", [(7, 1.0, 100)]), ("Cat A", [(7, 0.1, 100)]), ("Cat B", [(7, 0.1, 100)]),
+             ("Tablet", [(7, 1.0, 100)]))
+    book = PriceBook(prices, h, NOW)
+    o = basket(book, s.drops, "7d")
+    # Sac +20% at 0.75; cats group: mean(2.0, 1.0) - 1 = +50% at 0.25
+    assert o["pct"] == pytest.approx(0.75 * 20 + 0.25 * 50)
+    assert o["priced"] == pytest.approx(1) and o["sources"] == ["history"]
+    r = score_strategy(s, book, prices)["windows"]["7d"]
+    assert r["momentum"] == pytest.approx(27.5) and r["signal"] == "rising"
+    assert r["confidence"] == "high"
+
+
+def test_missing_prices_are_renormalised_not_zero():
+    s = parse(strat())
+    prices = px(Sac=1.2, Tablet=1.0)          # no catalysts priced at all
+    book = PriceBook(prices, hist(("Sac", [(7, 1.0, 100)])), NOW)
+    o = basket(book, s.drops, "7d")
+    assert o["pct"] == pytest.approx(20) and o["priced"] == pytest.approx(0.75)
+    w = score_strategy(s, book, prices)["windows"]["7d"]
+    assert w["confidence"] == "medium"
+
+
+def test_thin_basket_gets_no_signal():
+    s = parse(strat(drops=[{"item": "Sac", "weight": 1}, {"item": "Other", "weight": 3}]))
+    prices = px(Sac=2.0)
+    book = PriceBook(prices, hist(("Sac", [(7, 1.0, 100)])), NOW)
+    w = score_strategy(s, book, prices)["windows"]["7d"]
+    assert w["signal"] == "thin" and w["confidence"] == "low"
+
+
+def test_ninja_sparkline_fallback():
+    prices = px(Sac=1.0)
+    # league started 3 days ago: baseline 0, now +25% -> price then = 1.0 / 1.25
+    prices["Sac"]["spark"] = {"data": [None, None, None, 0, 10, 20, 25]}
+    book = PriceBook(prices, {}, NOW)
+    old, src, _, days = book.then("Sac", "7d")
+    assert src == "ninja" and days == 3 and old == pytest.approx(0.8)
+    assert book.change("Sac", "1d") == pytest.approx((1.25 / 1.20 - 1) * 100)
+    assert book.then("Sac", "14d")[0] is None   # no 14-day data until our history has it
+
+
+@pytest.mark.parametrize("o,c,m,vol,expected", [
+    (12, 0, 12, None, "rising"),
+    (12, 0, 12, -30, "steady"),     # value up but nobody is trading it
+    (-8, 0, -8, 40, "crowding"),
+    (-12, 0, -12, -5, "cooling"),
+    (5, 20, 1, None, "squeeze"),
+    (2, 0, 2, 0, "steady"),
+    (None, None, None, None, "thin"),
+])
+def test_signal_rules(o, c, m, vol, expected):
+    assert signal(o, c, m, vol, "7d") == expected
+
+
+def test_shorter_window_has_lower_bar():
+    assert signal(6, 0, 6, None, "1d") == "rising"
+    assert signal(6, 0, 6, None, "7d") == "steady"
+
+
+def test_partial_coverage_and_lottery_kept_out():
+    s = parse(strat(coverage="partial"))
+    prices = px(Sac=1.2, Cat_A=0.2, Cat_B=0.1, Tablet=1.0, Big_Ring=500)
+    h = hist(("Sac", [(7, 1.0, 100)]), ("Big Ring", [(7, 50, 1)]))
+    r = score_strategy(s, PriceBook(prices, h, NOW), prices)
+    assert r["windows"]["7d"]["signal"] == "partial"
+    assert r["windows"]["7d"]["drops"] == pytest.approx(20)   # the 10x ring doesn't count
+    assert r["lottery"][0]["change"]["7d"] == pytest.approx(900)
+
+
+def test_rank_puts_rising_first():
+    def res(i, sig, m):
+        return {"id": i, "windows": {"7d": {"signal": sig, "momentum": m}}}
+    out = rank([res("a", "steady", 3), res("b", "cooling", -20), res("c", "rising", 15), res("d", "rising", 30)])
+    assert [r["id"] for r in out] == ["d", "c", "a", "b"]
+
+
+def test_mechanic_index():
+    prices = {f"Cat {i}": {"value": 1.0, "kind": "exchange", "volume": 100, "category": "Breach",
+                           "spark": {"data": [None, None, None, None, 0, 5, 10]}} for i in range(4)}
+    prices["Divine Orb"] = {"value": 1, "kind": "exchange", "volume": 1e6, "category": "Currency"}
+    out = mechanic_indexes(prices, PriceBook(prices, {}, NOW))
+    breach = next(m for m in out if m["key"] == "breach")
+    assert breach["changes"]["7d"]["pct"] == pytest.approx(10)
+    assert breach["daily"][-3:] == [100, 105, 110]
+    assert not any(m["key"] == "currency" for m in out)   # divine alone is excluded
 
 
 # ---------------------------------------------------------------- publish job
@@ -105,7 +193,7 @@ def fake_server(fail_ninja=False):
         typ = req.url.params["type"]
         if "exchange" in path:
             items = {"Currency": [("exalted", "Exalted Orb", 0.5)],
-                     "Breach": [("breach-splinter", "Breach Splinter", 0.01)]}.get(typ, [])
+                     "Breach": [("breachlord-sac", "Breachlord Sac", 0.01)]}.get(typ, [])
             ref = [{"id": i, "name": n, "image": f"https://assets.poe.ninja/poe2/items/{i}.webp"}
                    for i, n, _ in items]
             return httpx.Response(200, json={
@@ -151,11 +239,15 @@ def test_publish_end_to_end(tmp_path):
     assert snap["league"] == "Test League" and snap["primary_currency"] == "divine"
     assert snap["prices"]["Exalted Orb"]["value"] == 0.5
     assert not snap["stale"]
-    breach = next(s for s in snap["strategies"] if s["id"] == "breach-splinters")
-    assert breach["complete"]  # Waystone has a fixed price; splinter + exalt are priced
-    assert breach["profit_per_hour"] == pytest.approx((100 * 0.01 + 2 * 0.5) * 60 / 5)
-    delirium = next(s for s in snap["strategies"] if s["id"] == "delirium-splinters")
-    assert "Simulacrum Splinter" in delirium["missing_prices"]
+    breach = next(s for s in snap["strategies"] if s["id"] == "breach")
+    w1 = breach["windows"]["1d"]
+    # Only the sac is priced (0.45 of the basket): sparkline 1 -> 2 gives about +1%
+    assert w1["drops"] == pytest.approx((1.02 / 1.01 - 1) * 100, abs=0.01)
+    assert w1["priced"] == pytest.approx(0.45) and w1["signal"] == "thin"
+    assert breach["drops"][0]["items"][0]["name"] == "Breachlord Sac"
+    assert any(p["id"] == "breach" for p in snap["catalog_problems"])  # catalysts unknown here
+    trends = json.loads((site / "data" / "trends.json").read_text())
+    assert trends["league"] == "Test League" and "mechanics" in trends
     assert (site / "index.html").exists() and (site / ".nojekyll").exists()
     assert summary["sources"] == {"currency_exchange": True, "poe_ninja": True}
 
@@ -180,6 +272,7 @@ def test_publish_end_to_end(tmp_path):
     assert seen[0] == cursor
     hist = json.loads((site / "data" / "history.json").read_text())
     assert len(hist["series"]["Exalted Orb"]) == 2
+    assert hist["series"]["Exalted Orb"][-1][2] == 100   # volume kept for the crowding signal
 
     # ---- third run: poe.ninja down -> last prices kept, marked stale, page still published
     ft.t += 3600
@@ -255,7 +348,7 @@ def test_icon_budget_caps_downloads(tmp_path):
     assert len(ICON_HITS) == 1
     assert snap["icons"]["downloaded"] == 1 and snap["icons"]["pending"] == 1
     # most valuable item gets its icon first
-    assert snap["prices"]["Exalted Orb"].get("img") and not snap["prices"]["Breach Splinter"].get("img")
+    assert snap["prices"]["Exalted Orb"].get("img") and not snap["prices"]["Breachlord Sac"].get("img")
 
 
 def test_strategy_items_get_icons_first(tmp_path):
@@ -267,5 +360,14 @@ def test_strategy_items_get_icons_first(tmp_path):
     ICON_HITS.clear()
     run(cfg, tmp_path / "site", REPO / "strategies", transport=httpx.MockTransport(fake_server()),
         clock=ft.clock, sleep=ft.sleep, template_dir=None)
-    # Exalted Orb is a reference currency AND used by the breach template: it goes first.
+    # Exalted Orb is a reference currency AND used by strategies: it goes first.
     assert ICON_HITS == ["/poe2/items/exalted.webp"]
+
+
+def test_window_longer_than_history_is_too_early():
+    s = parse(strat())
+    prices = px(Sac=1.2, Cat_A=0.2, Cat_B=0.1, Tablet=1.0)
+    h = hist(("Sac", [(7, 1.0, 100)]), ("Cat A", [(7, 0.1, 100)]))
+    r = score_strategy(s, PriceBook(prices, h, NOW), prices)
+    assert r["windows"]["14d"]["signal"] == "early"
+    assert r["windows"]["7d"]["signal"] != "early"
