@@ -57,8 +57,7 @@ const App = (() => {
     const p = priceOf(name);
     const cls = `item-icon ${size}`;
     if (p && p.img) return `<img class="${cls}" src="${esc(p.img)}" alt="" loading="lazy">`;
-    const letter = esc((name || "?").trim().charAt(0).toUpperCase());
-    return `<span class="${cls} mono-icon" aria-hidden="true">${letter}</span>`;
+    return `<span class="${cls} mono-icon" aria-hidden="true"></span>`;
   }
   const isUnique = p => p && p.kind === "item";
 
@@ -98,18 +97,18 @@ const App = (() => {
     const el = document.getElementById("topbar");
     const link = (href, label, key) => `<a href="${href}"${active === key ? ' aria-current="page"' : ""}>${label}</a>`;
     el.innerHTML = `<div class="topbar-inner">
-      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span><span>PoE2 Strat Tool</span></a>
+      <a class="brand" href="./">PoE2 Strat Tool</a>
       <nav class="nav" aria-label="Main">${link("./", "Strategies", "strategies")}${link("market.html", "Market", "market")}${link("calc.html", "Calculator", "calc")}</nav>
-      <div class="status" id="status"><span class="dot" aria-hidden="true"></span><span class="status-text">Loading prices…</span></div></div>`;
+      <div class="status" id="status">Loading prices…</div></div>`;
   }
   function status(d) {
     const el = document.getElementById("status");
     if (!el) return;
     const age = Date.now() / 1000 - d.generated_at;
-    const down = Object.values(d.sources || {}).some(s => !s.ok);
-    const cls = d.stale || age > 3 * 3600 ? "stale" : down ? "stale" : "";
-    el.innerHTML = `<span class="dot ${cls}" aria-hidden="true"></span><span class="status-text">${esc(d.league || "")}, updated ${ago(d.generated_at)}</span>`;
-    el.title = Object.entries(d.sources || {}).map(([k, v]) => `${k.replace("_", " ")}: ${v.ok ? "ok" : "failed"}`).join("\n");
+    const failed = Object.entries(d.sources || {}).filter(([, v]) => !v.ok).map(([k]) => k.replace("_", " "));
+    const late = d.stale || age > 3 * 3600;
+    el.innerHTML = `${esc(d.league || "")}, prices updated <span class="${late ? "warn" : ""}">${ago(d.generated_at)}</span>`
+      + (failed.length ? `. <span class="warn">${esc(failed.join(" and "))} failed last update</span>` : "");
   }
   function staleBanner(d) {
     const age = Date.now() / 1000 - d.generated_at;
@@ -171,8 +170,8 @@ const App = (() => {
         ${p ? `<div class="stats">
           <div class="stat"><div class="stat-k">Price</div><div class="stat-v">${price(p.value)}</div></div>
           <div class="stat"><div class="stat-k">7 days</div><div class="stat-v">${change(sparkChange(p.spark))}</div></div>${vol}</div>` : `<p class="note">No live price for this item.</p>`}
-        <div class="chart-box"><div class="chart-title">Price, last 14 days (hourly, in divine)</div><div id="chart"><div class="chart-empty">Loading history…</div></div></div>
-        ${p && p.id ? `<p class="note" style="margin-top:12px">Category: ${esc(label(p.category))}${p.stale ? " · last known price (source didn't update this hour)" : ""}</p>` : ""}
+        <div class="chart-box"><div class="chart-title">Price over the last 14 days, in divine</div><div id="chart"><div class="chart-empty">Loading history…</div></div></div>
+        ${p && p.id ? `<p class="note" style="margin-top:12px">Category: ${esc(label(p.category))}${p.stale ? ". Last known price; the source didn't update this hour." : ""}</p>` : ""}
       </div>`;
     document.getElementById("scrim").hidden = false;
     const dr = document.getElementById("drawer");
@@ -196,17 +195,15 @@ const App = (() => {
     const Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
     const ticks = [lo, (lo + hi) / 2, hi];
     const d = pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
-    const area = `${d}L${X(x1).toFixed(1)},${H - B}L${X(x0).toFixed(1)},${H - B}Z`;
     const day = t => new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Price history line chart">
       ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line-soft)"/>
         <text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--faint)">${num(v)}</text>`).join("")}
       <text x="${L}" y="${H - 6}" font-size="11" fill="var(--faint)">${day(x0)}</text>
       <text x="${W - R}" y="${H - 6}" font-size="11" fill="var(--faint)" text-anchor="end">${day(x1)}</text>
-      <path d="${area}" fill="var(--gold-soft)"/>
-      <path d="${d}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/>
-      <line id="cx" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/>
-      <circle id="cd" r="4" fill="var(--gold)" stroke="#0f0e0b" stroke-width="2" visibility="hidden"/>
+      <path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/>
+      <line id="cx" y1="${T}" y2="${H - B}" stroke="var(--faint)" stroke-dasharray="3 3" visibility="hidden"/>
+      <circle id="cd" r="3.5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/>
       <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="hit"/></svg>
       <div class="chart-tip" id="ctip" hidden></div>`;
     const svg = el.querySelector("svg"), cx = el.querySelector("#cx"), cd = el.querySelector("#cd"), tip = el.querySelector("#ctip");
@@ -219,7 +216,7 @@ const App = (() => {
       cx.setAttribute("x1", px); cx.setAttribute("x2", px); cx.setAttribute("visibility", "visible");
       cd.setAttribute("cx", px); cd.setAttribute("cy", py); cd.setAttribute("visibility", "visible");
       tip.hidden = false;
-      tip.innerHTML = `${new Date(best[0] * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric" })} · <b>${num(best[1], 3)} div</b>`;
+      tip.innerHTML = `${new Date(best[0] * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric" })}: <b>${num(best[1], 3)} div</b>`;
       const left = (px / W) * r.width;
       tip.style.left = `${Math.min(Math.max(left - tip.offsetWidth / 2, 4), r.width - tip.offsetWidth + 8)}px`;
       tip.style.top = `${(py / H) * r.height - 22}px`;
