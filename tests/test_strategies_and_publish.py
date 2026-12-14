@@ -371,3 +371,22 @@ def test_window_longer_than_history_is_too_early():
     r = score_strategy(s, PriceBook(prices, h, NOW), prices)
     assert r["windows"]["14d"]["signal"] == "early"
     assert r["windows"]["7d"]["signal"] != "early"
+
+
+def test_scores_are_relative_to_the_whole_market():
+    """If the divine falls and everything doubles in divine, no strategy is 'rising'."""
+    names = [f"Thing {i}" for i in range(12)] + ["Sac", "Cat A", "Cat B", "Tablet"]
+    prices = {n: {"value": 2.0, "kind": "exchange", "volume": 100, "category": "Currency"} for n in names}
+    h = {"series": {n: [[NOW - 7 * DAY, 1.0, 100]] for n in names}}
+    book = PriceBook(prices, h, NOW)
+    market = book.set_market(prices)
+    assert market["7d"] == pytest.approx(100)
+    r = score_strategy(parse(strat()), book, prices)
+    w = r["windows"]["7d"]
+    assert w["drops"] == pytest.approx(0) and w["momentum"] == pytest.approx(0)
+    assert w["signal"] == "steady" and w["market"] == pytest.approx(100)
+    # one drop doubling again on top of the market shows up as +100% against it
+    prices["Sac"]["value"] = 4.0
+    book = PriceBook(prices, h, NOW)
+    book.set_market(prices)
+    assert score_strategy(parse(strat()), book, prices)["drops"][0]["change"]["7d"] > 50
