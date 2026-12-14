@@ -79,56 +79,12 @@ const WIN_DAYS = { "1d": 1, "7d": 7, "14d": 14 };
 let win = "7d", data = null;
 try { win = localStorage.getItem("win") || win; } catch (e) {}
 if (!WIN_DAYS[win]) win = "7d";
-const open = new Set();
 
 function momBar(m, max) {
   if (m == null) return `<span class="note">–</span>`;
   const w = Math.min(50, Math.abs(m) / max * 50);
   return `<div class="mom"><div class="mom-track"><span class="mom-zero"></span>
     <span class="mom-fill ${m < 0 ? "neg" : ""}" style="${m < 0 ? `right:50%` : `left:50%`};width:${w.toFixed(1)}%"></span></div>${change(m)}</div>`;
-}
-
-function itemLine(it, withChange = true, invert = false) {
-  const p = App.priceOf(it.name);
-  return `<li>${icon(it.name, "sm")}<span>${p ? `<button type="button" class="item-name ${App.isUnique(p) ? "unique" : ""}" data-item="${esc(it.name)}">${esc(it.name)}</button>` : `<span class="note">${esc(it.name)}</span>`}</span>
-    <span class="num">${price(it.value)}</span>${withChange ? ["1d", "7d", "14d"].map(w => `<span class="num">${change(it.change[w], invert)}</span>`).join("") : ""}</li>`;
-}
-
-function basketBlock(title, rows, invert = false) {
-  if (!rows.length) return `<div><h3>${title}</h3><p class="note">None priced on poe.ninja.</p></div>`;
-  const chg = r => ["1d", "7d", "14d"].map(w => `<span class="num">${change(r.change[w], invert)}</span>`).join("");
-  return `<div><h3>${title}</h3>
-    <div class="basket-head"><span>Line</span><span class="num">Weight</span><span class="num">1 day</span><span class="num">7 days</span><span class="num">14 days</span></div>
-    ${rows.map(r => {
-      const single = r.items.length === 1;
-      if (single) {
-        const it = r.items[0], p = App.priceOf(it.name);
-        const nm = p ? `<button type="button" class="item-name ${App.isUnique(p) ? "unique" : ""}" data-item="${esc(it.name)}">${esc(it.name)}</button>` : esc(it.name);
-        return `<div class="basket-line"><div class="basket-row single"><span class="item-cell">${icon(it.name, "sm")}${nm}<span class="note">${price(it.value)}</span></span><span class="num">${num(r.weight * 100, 0)}%</span>${chg(r)}</div></div>`;
-      }
-      return `<div class="basket-line">
-        <div class="basket-row"><span>${esc(r.label)}</span><span class="num">${num(r.weight * 100, 0)}%</span>${chg(r)}</div>
-        <ul class="basket-items">${r.items.map(it => itemLine(it, true, invert)).join("")}</ul></div>`;
-    }).join("")}</div>`;
-}
-
-function detail(s, w) {
-  const days = w.days && w.days < WIN_DAYS[win] - 0.5 ? `The ${WIN_DAYS[win]}-day comparison only reaches back ${num(w.days, 0)} day${w.days >= 1.5 ? "s" : ""}, to league launch.` : "";
-  const src = w.source === "history" ? "Past prices from our own hourly history." : w.source ? "Past prices from poe.ninja's daily figures until our hourly history covers the window." : "";
-  return `<p class="note">Changes are against the whole market.</p><div class="detail-grid">${basketBlock("Signature drops", s.drops)}${basketBlock("Inputs", s.inputs, true)}</div>
-    ${s.lottery.length ? `<h3 class="sub-h">Chase drops, not scored</h3><ul class="chase">${s.lottery.map(l => `<li>${itemButton(l.name)}<span class="num">${price(l.value)}</span><span class="num">${change(l.change[win])}</span></li>`).join("")}</ul>` : ""}
-    <div class="detail-meta">
-      ${s.summary ? `<span>${esc(s.summary)}</span>` : ""}
-    </div>
-    <div class="detail-meta">
-      ${s.investment ? `<span>Investment: ${esc(s.investment)}</span>` : ""}
-      ${s.build_needs ? `<span>Build: ${esc(s.build_needs)}</span>` : ""}
-      <span>Basket priced: ${num(w.priced * 100, 0)}%</span>
-      <span>Cost share: ${num(s.cost_share * 100, 0)}%</span>
-    </div>
-    ${s.backers.length ? `<div class="detail-meta"><span>Backed by ${s.backers.map(b => `${esc(b.name)}${b.rating ? ` (${esc(b.rating)})` : ""}`).join(", ")}</span></div>` : ""}
-    ${s.guides.length ? `<div class="detail-meta">Guides: ${s.guides.map(g => `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.site)}: ${esc(g.title)}</a>${g.updated ? ` <span class="note">(${esc(g.updated)})</span>` : ""}`).join(" ")}</div>` : ""}
-    ${s.coverage_note || days || src ? `<p class="note detail-foot">${[s.coverage_note, days, src].filter(Boolean).map(esc).join(" ")}</p>` : ""}`;
 }
 
 function render() {
@@ -145,29 +101,22 @@ function render() {
   tb.innerHTML = strats.map(s => {
     const w = s.windows[win];
     const top = s.drops[0] && s.drops[0].items[0];
-    const isOpen = open.has(s.id);
-    return `<tr class="clickable" data-id="${esc(s.id)}" aria-expanded="${isOpen}" tabindex="0">
-      <td><div class="item-cell">${top ? icon(top.name) : ""}<div><span class="strat-name">${esc(s.name)}</span>
+    return `<tr class="clickable" data-id="${esc(s.id)}">
+      <td><div class="item-cell">${top ? icon(top.name) : ""}<div><a class="strat-link" href="strategy.html?id=${encodeURIComponent(s.id)}">${esc(s.name)}</a>
         <span class="item-sub">Tier ${esc(s.tier)}, ${s.backers.length} backer${s.backers.length === 1 ? "" : "s"}</span></div></div></td>
       <td><span class="sig ${esc(w.signal)}">${SIG[w.signal] || esc(w.signal)}</span></td>
       <td class="num mom-cell">${s.coverage === "partial" ? `<span class="note">–</span>` : momBar(w.momentum, max)}</td>
       <td class="num hide-sm">${change(w.drops)}</td>
       <td class="num hide-sm">${change(w.costs, true)}</td>
       <td class="num hide-md">${change(w.volume)}</td>
-      <td class="hide-md"><span class="conf ${esc(w.confidence)}">${CONF[w.confidence] || ""}</span></td></tr>
-      <tr class="detail-row" id="detail-${esc(s.id)}" ${isOpen ? "" : "hidden"}><td colspan="7">${detail(s, w)}</td></tr>`;
+      <td class="hide-md"><span class="conf ${esc(w.confidence)}">${CONF[w.confidence] || ""}</span></td></tr>`;
   }).join("");
 
-  tb.querySelectorAll("tr[data-id]").forEach(tr => {
-    const toggle = e => {
-      if (e.target.closest("[data-item], a")) return;
-      const det = document.getElementById("detail-" + tr.dataset.id);
-      det.hidden = !det.hidden; tr.setAttribute("aria-expanded", String(!det.hidden));
-      det.hidden ? open.delete(tr.dataset.id) : open.add(tr.dataset.id);
-    };
-    tr.addEventListener("click", toggle);
-    tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
-  });
+  // The whole row opens the strategy page; the name is the real link for keyboard and new-tab use.
+  tb.querySelectorAll("tr[data-id]").forEach(tr => tr.addEventListener("click", e => {
+    if (e.target.closest("a, button")) return;
+    location.href = "strategy.html?id=" + encodeURIComponent(tr.dataset.id);
+  }));
 
   const counts = {};
   strats.forEach(s => { const k = s.windows[win].signal; counts[k] = (counts[k] || 0) + 1; });
@@ -177,7 +126,7 @@ function render() {
   document.getElementById("market-line").textContent = mk == null ? "" :
     `The whole market moved ${mk > 0 ? "+" : ""}${num(mk, 1)}% in divine over ${WIN_DAYS[win] === 1 ? "the last day" : `${WIN_DAYS[win]} days`}; the figures below are on top of that.`;
   const probs = (d.catalog_problems || []).flatMap(p => p.items);
-  document.getElementById("strat-note").textContent = "Click a row for its basket, chase drops, backers and guides."
+  document.getElementById("strat-note").textContent = "Click a strategy for how to run it, its setup, costs and drops."
     + (probs.length ? ` Not on poe.ninja this hour: ${probs.join(", ")}.` : "");
 }
 
