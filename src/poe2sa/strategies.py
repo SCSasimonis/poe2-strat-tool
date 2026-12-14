@@ -76,6 +76,7 @@ class Strategy:
     materials: list[Material] = field(default_factory=list)
     run_unit: str = "map"
     returns: str = ""
+    atlas_picks: list = field(default_factory=list)
     file: str = ""
 
     def all_items(self) -> list[str]:
@@ -203,8 +204,49 @@ def parse(data: dict, file: str = "") -> Strategy:
         mistakes=_strings(data.get("mistakes"), "mistakes"),
         materials=_materials(data.get("materials")),
         run_unit=str(data.get("run_unit", "map")), returns=str(data.get("returns", "")).strip(),
+        atlas_picks=_picks(data.get("atlas_picks")),
         file=file,
     )
+
+
+def _picks(raw) -> list:
+    """Atlas nodes: "Name" or {node: Name, choice: phrase from the option to pick}."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise StrategyError("atlas_picks must be a list")
+    out = []
+    for i, p in enumerate(raw):
+        if isinstance(p, str) and p.strip():
+            out.append(p.strip())
+        elif isinstance(p, dict) and isinstance(p.get("node"), str):
+            if set(p) - {"node", "choice"}:
+                raise StrategyError(f"atlas_picks[{i}] only takes 'node' and 'choice'")
+            out.append({"node": p["node"].strip(), **({"choice": str(p["choice"])} if p.get("choice") else {})})
+        else:
+            raise StrategyError(f"atlas_picks[{i}] must be a node name or {{node, choice}}")
+    return out
+
+
+def unknown_atlas(strategies: list[Strategy], atlas: dict) -> list[dict]:
+    """Atlas picks that aren't nodes in the tree, or choices no option matches."""
+    def norm(s):
+        return " ".join(str(s).lower().replace("\u2019", "'").split())
+    nodes = list((atlas.get("nodes") or {}).values())
+    out = []
+    for s in strategies:
+        bad = []
+        for p in s.atlas_picks:
+            name = p if isinstance(p, str) else p["node"]
+            hits = [n for n in nodes if norm(n["name"]) == norm(name)]
+            if not hits:
+                bad.append(name)
+            elif isinstance(p, dict) and p.get("choice") and not any(
+                    norm(p["choice"]) in norm(c) for n in hits for c in n.get("choices", [])):
+                bad.append(f"{name} (no option matches '{p['choice']}')")
+        if bad:
+            out.append({"file": s.file, "id": s.id, "atlas": bad})
+    return out
 
 
 SETUP_KEYS = {"atlas", "atlas_notes", "atlas_master", "tablets", "waystones", "other"}

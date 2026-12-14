@@ -252,7 +252,7 @@ def score_strategy(s: Strategy, book: PriceBook, prices: dict) -> dict:
                           "change": {w: _r(book.change(m.item, w)) for w in WINDOWS} if m.priced else None})
     return {
         "id": s.id, "name": s.name, "mechanic": s.mechanic, "tier": s.tier,
-        "setup": s.setup, "how_to_run": s.how_to_run, "pick_up": s.pick_up, "skip": s.skip,
+        "setup": s.setup, "atlas_picks": s.atlas_picks, "how_to_run": s.how_to_run, "pick_up": s.pick_up, "skip": s.skip,
         "mistakes": s.mistakes, "returns": s.returns, "run_unit": s.run_unit,
         "materials": materials, "cost_per_map": round(total, 5), "cost_missing": missing,
         "daily": {"drops": _daily_series(prices, _flat_weights(s.drops, book, prices)),
