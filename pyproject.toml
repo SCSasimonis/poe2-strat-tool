@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "poe2-strat-tool"
-version = "0.2.0"
+version = "0.3.0"
 description = "Ranks Path of Exile 2 farming strategies by live market data (not affiliated with GGG)"
 requires-python = ">=3.11"
 dependencies = ["httpx>=0.27", "pyyaml>=6"]
