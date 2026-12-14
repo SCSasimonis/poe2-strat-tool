@@ -8,7 +8,8 @@ to GitHub Pages and checked out again at the start of the next run. No server,
 no database outside the run.
 
 Files written to site/data/:
-  snapshot.json    latest prices + ranked strategies (what the app reads)
+  snapshot.json    latest prices + strategies scored for momentum (what the app reads)
+  trends.json      value index per mechanic (Trends page)
   history.json     hourly price points for the last history_days
   cx_volume.json   GGG Currency Exchange hourly volume per currency
   state.json       job state (cursor, breaker); not used by the app
@@ -34,11 +35,12 @@ from .collectors import cx, ninja
 from .config import Config, ConfigError, load_config
 from .db import connect, init_db, set_state
 from .http import SafeClient, SourceUnavailable
-from .strategies import load_dir, rank, score
+from .momentum import PriceBook, mechanic_indexes, rank, score_strategy, summarise
+from .strategies import load_dir, unknown_items
 
 log = logging.getLogger("poe2sa.publish")
 
-SCHEMA = 1
+SCHEMA = 2
 DISCLAIMER = "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."
 
 
@@ -207,10 +209,12 @@ def update_history(history: dict, prices: dict, now: int, keep_days: int) -> dic
     hour = now - now % 3600
     for name, p in prices.items():
         points = series.setdefault(name, [])
+        vol = p.get("volume") if p.get("kind") == "exchange" else p.get("listings")
+        point = [hour, p["value"]] if vol is None else [hour, p["value"], round(float(vol), 2)]
         if points and points[-1][0] == hour:
-            points[-1] = [hour, p["value"]]
+            points[-1] = point
         else:
-            points.append([hour, p["value"]])
+            points.append(point)
     cutoff = now - keep_days * 86400
     for name in list(series):
         series[name] = [pt for pt in series[name] if pt[0] >= cutoff]
@@ -287,7 +291,7 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
     for p in prices.values():
         p["as_of"] = ts
     strategies, errors = load_dir(strategies_dir)
-    wanted = {_norm(l.item) for st in strategies for l in st.inputs + st.outputs}
+    wanted = {_norm(i) for st in strategies for i in st.all_items()}
     icons = attach_icons(client, site, prices, cfg.publish.icon_budget, wanted) if prices else {}
     client.close()
     stale = False
@@ -312,9 +316,10 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
     cx_hist = update_cx_volume(_read_json(data / "cx_volume.json", {}), conn, ts,
                                cfg.publish.history_days)
 
-    lookup = {_norm(n): p["value"] for n, p in prices.items()}
-    old = prices_at(history, ts - cfg.publish.trend_days * 86400)
-    ranked = rank([score(s, lookup, old) for s in strategies])
+    book = PriceBook(prices, history, ts)
+    ranked = rank([score_strategy(s, book, prices) for s in strategies])
+    problems = unknown_items(strategies, prices) if prices else []
+    trends = {"generated_at": ts, "league": league, "mechanics": mechanic_indexes(prices, book)}
 
     requests = conn.execute(
         "SELECT host, COUNT(*) n, SUM(from_cache) cached FROM request_log GROUP BY host"
@@ -326,10 +331,12 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
         "requests_this_run": {r["host"]: r["n"] for r in requests},
         "icons": icons,
         "prices": prices, "strategies": ranked, "strategy_errors": errors,
+        "catalog_problems": problems, "signals": summarise(ranked),
         "disclaimer": DISCLAIMER,
     }
     _write_json(data / "snapshot.json", snapshot)
     _write_json(data / "history.json", history)
+    _write_json(data / "trends.json", trends)
     if details or not (data / "items.json").exists():
         _write_json(data / "items.json", {"updated": ts, "items": details})
     _write_json(data / "cx_volume.json", cx_hist)
@@ -346,6 +353,7 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
     summary = {
         "league": league, "prices": len(prices), "stale": stale,
         "strategies": len(ranked), "strategy_errors": len(errors),
+        "unknown_item_names": sum(len(p["items"]) for p in problems),
         "sources": {k: v.get("ok") for k, v in sources.items()},
         "requests": snapshot["requests_this_run"], "icons": icons,
     }

@@ -2,4 +2,4 @@
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 """
-__version__ = "0.2.0"
+__version__ = "0.3.0"
