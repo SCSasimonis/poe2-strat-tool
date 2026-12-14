@@ -1,0 +1,32 @@
+# Settings for the hourly data job.
+# The contact email is NOT stored here: set it as the repository variable
+# POE2SA_CONTACT (Settings > Secrets and variables > Actions > Variables).
+
+[general]
+app_name = "poe2-strat-tool"
+app_version = "0.2"
+contact = ""
+db_path = ":memory:"          # the job keeps its state in site/state.json instead
+run_minute = 17
+
+[safety]
+max_retries = 2
+max_consecutive_errors = 3    # after 3 failed runs in a row, a source pauses...
+breaker_hours = 24            # ...for a day
+request_timeout_seconds = 30
+
+[cx]
+enabled = true
+realm = "poe2"
+backfill_hours = 48
+max_pages_per_run = 72
+min_interval_seconds = 5
+
+[ninja]
+enabled = true
+league = ""                   # blank = current challenge league
+min_interval_seconds = 5
+
+[publish]
+history_days = 14             # hourly price points kept for charts and trends
+trend_days = 7                # strategy trend compares against prices this long ago
