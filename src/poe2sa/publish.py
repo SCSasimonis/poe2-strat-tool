@@ -16,13 +16,16 @@ Files written to site/data/:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import re
 import logging
 import shutil
 import sys
 import time
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -81,25 +84,33 @@ def dump_state(conn) -> dict:
 
 # ---------------------------------------------------------------- prices
 
-def current_prices(conn) -> tuple[dict, str | None, str | None]:
-    """Latest poe.ninja prices from this run, keyed by display name."""
+_LINK = re.compile(r"\[([^\]|]+)\|([^\]]+)\]")
+_TAG = re.compile(r"\[([^\]]+)\]")
+
+
+def clean_mod(text: str) -> str:
+    """'+(10-20) to [Strength|Strength]' -> '+(10-20) to Strength'."""
+    return _TAG.sub(r"\1", _LINK.sub(r"\2", text or "")).replace("\r", "")
+
+
+def current_prices(conn) -> tuple[dict, str | None, str | None, dict]:
+    """Latest poe.ninja prices from this run, keyed by display name, plus unique-item details."""
     prices: dict[str, dict] = {}
+    details: dict[str, dict] = {}
     for r in conn.execute(
         "SELECT e.league, e.type, e.item_id, e.primary_value, e.volume_primary_value, "
-        "e.sparkline_json, r.name FROM ninja_exchange e LEFT JOIN ninja_item_ref r "
-        "ON r.league = e.league AND r.item_id = e.item_id"
+        "e.sparkline_json, r.name, r.icon, r.details_id FROM ninja_exchange e "
+        "LEFT JOIN ninja_item_ref r ON r.league = e.league AND r.item_id = e.item_id"
     ):
         if r["primary_value"] is None:
             continue
         name = r["name"] or r["item_id"]
         prices[name] = {
             "value": r["primary_value"], "category": r["type"], "kind": "exchange",
-            "volume": r["volume_primary_value"],
+            "volume": r["volume_primary_value"], "icon": r["icon"], "id": r["details_id"] or r["item_id"],
             "spark": json.loads(r["sparkline_json"]) if r["sparkline_json"] else None,
         }
-    for r in conn.execute(
-        "SELECT type, name, variant, primary_value, listing_count, sparkline_json FROM ninja_items"
-    ):
+    for r in conn.execute("SELECT * FROM ninja_items"):
         if r["primary_value"] is None or not r["name"]:
             continue
         name = r["name"] if not r["variant"] else f"{r['name']} ({r['variant']})"
@@ -108,8 +119,15 @@ def current_prices(conn) -> tuple[dict, str | None, str | None]:
             continue  # keep the better-supported price for duplicate names
         prices[name] = {
             "value": r["primary_value"], "category": r["type"], "kind": "item",
-            "listings": r["listing_count"],
+            "listings": r["listing_count"], "icon": r["icon"], "id": r["details_id"],
             "spark": json.loads(r["sparkline_json"]) if r["sparkline_json"] else None,
+        }
+        details[name] = {
+            "base": r["base_type"], "class": r["category"], "level": r["level"],
+            "corrupted": bool(r["corrupted"]),
+            "implicit": [clean_mod(t) for t in json.loads(r["implicit_json"] or "[]")],
+            "explicit": [clean_mod(t) for t in json.loads(r["explicit_json"] or "[]")],
+            "flavour": (r["flavour"] or "").replace("\r", "").strip() or None,
         }
 
     league = primary = None
@@ -123,7 +141,59 @@ def current_prices(conn) -> tuple[dict, str | None, str | None]:
             primary = (json.loads(row["body"]).get("core") or {}).get("primary")
         except json.JSONDecodeError:
             pass
-    return prices, league, primary
+    return prices, league, primary, details
+
+
+def icon_path(url: str) -> str:
+    ext = Path(urlsplit(url).path).suffix.lower()
+    ext = ext if ext in {".png", ".webp", ".jpg", ".jpeg", ".gif"} else ".png"
+    return f"img/{hashlib.sha1(url.encode()).hexdigest()[:16]}{ext}"
+
+
+def attach_icons(client: SafeClient, site: Path, prices: dict, budget: int) -> dict:
+    """Set prices[name]["img"].
+
+    GGG's own image CDN (web.poecdn.com) is linked directly: that is what it is for.
+    poe.ninja's asset server is downloaded once per icon into site/img/, so visitors
+    never load images from poe.ninja. New icons are capped per run; the rest fill in
+    on later runs, most valuable first.
+    """
+    stats = {"cached": 0, "downloaded": 0, "pending": 0, "linked": 0}
+    todo = []
+    for name, p in prices.items():
+        url = p.get("icon")
+        if not url:
+            continue
+        host = urlsplit(url).hostname or ""
+        if host == "web.poecdn.com":
+            p["img"] = url
+            stats["linked"] += 1
+        elif host == "assets.poe.ninja":
+            rel = icon_path(url)
+            if (site / rel).exists():
+                p["img"] = rel
+                stats["cached"] += 1
+            else:
+                todo.append((p.get("value") or 0, name, url, rel))
+    todo.sort(reverse=True)
+    for _, name, url, rel in todo:
+        if budget <= 0 or client.breaker_open("assets.poe.ninja"):
+            stats["pending"] += 1
+            continue
+        try:
+            data = client.get_bytes(url)
+        except SourceUnavailable:
+            stats["pending"] += 1
+            continue
+        budget -= 1
+        if data and len(data) < 2_000_000:
+            (site / rel).parent.mkdir(parents=True, exist_ok=True)
+            (site / rel).write_bytes(data)
+            prices[name]["img"] = rel
+            stats["downloaded"] += 1
+    for p in prices.values():
+        p.pop("icon", None)  # the page only needs the resolved "img"
+    return stats
 
 
 def update_history(history: dict, prices: dict, now: int, keep_days: int) -> dict:
@@ -189,7 +259,8 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
     restore_state(conn, _read_json(data / "state.json", {}))
     client = SafeClient(conn, cfg.user_agent, cfg.safety,
                         min_intervals={"web.poecdn.com": cfg.cx.min_interval_seconds,
-                                       "poe.ninja": cfg.ninja.min_interval_seconds},
+                                       "poe.ninja": cfg.ninja.min_interval_seconds,
+                                       "assets.poe.ninja": cfg.publish.icon_interval_seconds},
                         transport=transport, clock=clock, sleep=sleep)
 
     sources: dict[str, dict] = {}
@@ -204,12 +275,13 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
             sources["poe_ninja"] = {"ok": not out["failed"], **out}
         except SourceUnavailable as exc:
             sources["poe_ninja"] = {"ok": False, "error": str(exc)}
-    client.close()
 
     previous = _read_json(data / "snapshot.json", {})
-    prices, league, primary = current_prices(conn)
+    prices, league, primary, details = current_prices(conn)
     for p in prices.values():
         p["as_of"] = ts
+    icons = attach_icons(client, site, prices, cfg.publish.icon_budget) if prices else {}
+    client.close()
     stale = False
     if not prices and previous.get("prices"):
         # Whole source down: show the last snapshot, marked stale (each price keeps its as_of).
@@ -245,25 +317,30 @@ def run(cfg: Config, site: Path, strategies_dir: Path, now: float | None = None,
         "generated_at": ts, "league": league, "primary_currency": primary, "stale": stale,
         "sources": sources,
         "requests_this_run": {r["host"]: r["n"] for r in requests},
+        "icons": icons,
         "prices": prices, "strategies": ranked, "strategy_errors": errors,
         "disclaimer": DISCLAIMER,
     }
     _write_json(data / "snapshot.json", snapshot)
     _write_json(data / "history.json", history)
+    if details or not (data / "items.json").exists():
+        _write_json(data / "items.json", {"updated": ts, "items": details})
     _write_json(data / "cx_volume.json", cx_hist)
     _write_json(data / "state.json", dump_state(conn))
 
     if template_dir and template_dir.exists():
-        for f in template_dir.iterdir():
+        for f in template_dir.rglob("*"):
             if f.is_file():
-                shutil.copy2(f, site / f.name)
+                dest = site / f.relative_to(template_dir)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, dest)
     (site / ".nojekyll").write_text("", encoding="utf-8")
 
     summary = {
         "league": league, "prices": len(prices), "stale": stale,
         "strategies": len(ranked), "strategy_errors": len(errors),
         "sources": {k: v.get("ok") for k, v in sources.items()},
-        "requests": snapshot["requests_this_run"],
+        "requests": snapshot["requests_this_run"], "icons": icons,
     }
     log.info("published: %s", summary)
     return summary

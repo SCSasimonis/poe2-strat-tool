@@ -30,7 +30,7 @@ from .config import SafetyConfig
 log = logging.getLogger(__name__)
 
 # Hosts this tool is allowed to call. Anything else is refused outright.
-ALLOWED_HOSTS = {"web.poecdn.com", "poe.ninja"}
+ALLOWED_HOSTS = {"web.poecdn.com", "poe.ninja", "assets.poe.ninja"}
 
 # Fraction of a rate-limit window we allow ourselves to use.
 RATE_LIMIT_HEADROOM = 0.5
@@ -45,6 +45,7 @@ class Response:
     status: int
     body: str
     from_cache: bool
+    content: bytes = b""
 
     def json(self):
         return json.loads(self.body)
@@ -173,7 +174,11 @@ class SafeClient:
 
     # ---- the only public request method ----------------------------------
 
-    def get(self, url: str, params: dict | None = None) -> Response:
+    def get_bytes(self, url: str) -> bytes:
+        """Download a small static file (an item icon). Same pacing, limits and breaker."""
+        return self.get(url, binary=True).content
+
+    def get(self, url: str, params: dict | None = None, binary: bool = False) -> Response:
         parts = urlsplit(url)
         host = parts.hostname or ""
         if parts.scheme != "https" or host not in ALLOWED_HOSTS:
@@ -182,7 +187,7 @@ class SafeClient:
             raise SourceUnavailable(f"{host} is paused by the circuit breaker")
 
         full_url = str(httpx.URL(url, params=params))
-        cached = self.conn.execute(
+        cached = None if binary else self.conn.execute(
             "SELECT * FROM http_cache WHERE url=?", (full_url,)
         ).fetchone()
 
@@ -218,6 +223,11 @@ class SafeClient:
                 self._log(host, parts.path, 304, True)
                 self._record_ok(host)
                 return Response(200, cached["body"], True)
+
+            if r.status_code == 200 and binary:
+                self._log(host, parts.path, 200, False)
+                self._record_ok(host)
+                return Response(200, "", False, r.content)
 
             if r.status_code == 200:
                 self._log(host, parts.path, 200, False)

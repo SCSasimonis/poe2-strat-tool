@@ -91,6 +91,14 @@ CREATE TABLE IF NOT EXISTS ninja_items (
     primary_value  REAL,
     listing_count  INTEGER,
     sparkline_json TEXT,
+    icon           TEXT,
+    details_id     TEXT,
+    category       TEXT,
+    level          INTEGER,
+    corrupted      INTEGER,
+    implicit_json  TEXT,
+    explicit_json  TEXT,
+    flavour        TEXT,
     PRIMARY KEY (fetched_at, league, type, item_id)
 );
 

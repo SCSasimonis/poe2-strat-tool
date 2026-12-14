@@ -56,6 +56,8 @@ class NinjaConfig:
 class PublishConfig:
     history_days: int = 14
     trend_days: int = 7
+    icon_budget: int = 400             # new icons downloaded per run (each one only ever once)
+    icon_interval_seconds: float = 0.5
 
 
 @dataclass
