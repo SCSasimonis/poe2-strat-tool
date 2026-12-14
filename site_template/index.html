@@ -13,7 +13,8 @@
   <div class="page-head">
     <div>
       <h1>Strategies</h1>
-      <p class="lead">Popular farming strategies, scored by how the items they drop and use are moving in price. <span id="tally"></span></p>
+      <p class="lead">Popular farming strategies, scored by how the items they drop and use are moving in price against the market as a whole. <span id="tally"></span></p>
+      <p class="note" id="market-line"></p>
     </div>
     <div class="seg" role="group" aria-label="Compare with">
       <button type="button" data-win="1d">1 day</button><button type="button" data-win="7d">7 days</button><button type="button" data-win="14d">14 days</button>
@@ -40,6 +41,9 @@
         <b>Drops</b> is the weighted price change of what it drops, <b>Costs</b> the same for its inputs, and
         <b>Momentum</b> is drops minus costs scaled by how much of a map's value goes on inputs.
         Chase drops like Omen of Chance are left out, because one sale swings their price.</p>
+      <p>Every change is measured against the whole market: the trade-weighted move of every currency-exchange item in divine.
+        When the divine itself rises or falls, as it does hard at league start, all prices shift together; taking that out
+        leaves only what's specific to each strategy. So +10% means 10% better than the market did.</p>
       <dl class="sig-list">
         <dt><span class="sig rising">Rising</span></dt><dd>Momentum up 10% or more over 7 days and the drops are still trading.</dd>
         <dt><span class="sig crowding">Crowding</span></dt><dd>Drops trading 25% more while their price falls 5% or more: many people are farming it.</dd>
@@ -111,7 +115,7 @@ function basketBlock(title, rows, invert = false) {
 function detail(s, w) {
   const days = w.days && w.days < WIN_DAYS[win] - 0.5 ? `The ${WIN_DAYS[win]}-day comparison only reaches back ${num(w.days, 0)} day${w.days >= 1.5 ? "s" : ""}, to league launch.` : "";
   const src = w.source === "history" ? "Past prices from our own hourly history." : w.source ? "Past prices from poe.ninja's daily figures until our hourly history covers the window." : "";
-  return `<div class="detail-grid">${basketBlock("Signature drops", s.drops)}${basketBlock("Inputs", s.inputs, true)}</div>
+  return `<p class="note">Changes are against the whole market.</p><div class="detail-grid">${basketBlock("Signature drops", s.drops)}${basketBlock("Inputs", s.inputs, true)}</div>
     ${s.lottery.length ? `<h3 class="sub-h">Chase drops, not scored</h3><ul class="chase">${s.lottery.map(l => `<li>${itemButton(l.name)}<span class="num">${price(l.value)}</span><span class="num">${change(l.change[win])}</span></li>`).join("")}</ul>` : ""}
     <div class="detail-meta">
       ${s.summary ? `<span>${esc(s.summary)}</span>` : ""}
@@ -169,6 +173,9 @@ function render() {
   strats.forEach(s => { const k = s.windows[win].signal; counts[k] = (counts[k] || 0) + 1; });
   const parts = ["rising", "squeeze", "crowding", "cooling"].filter(k => counts[k]).map(k => `${counts[k]} ${SIG[k].toLowerCase()}`);
   document.getElementById("tally").textContent = parts.length ? `Over ${WIN_DAYS[win] === 1 ? "the last day" : `${WIN_DAYS[win]} days`}: ${parts.join(", ")}.` : "";
+  const mk = (d.market || {})[win];
+  document.getElementById("market-line").textContent = mk == null ? "" :
+    `The whole market moved ${mk > 0 ? "+" : ""}${num(mk, 1)}% in divine over ${WIN_DAYS[win] === 1 ? "the last day" : `${WIN_DAYS[win]} days`}; the figures below are on top of that.`;
   const probs = (d.catalog_problems || []).flatMap(p => p.items);
   document.getElementById("strat-note").textContent = "Click a row for its basket, chase drops, backers and guides."
     + (probs.length ? ` Not on poe.ninja this hour: ${probs.join(", ")}.` : "");

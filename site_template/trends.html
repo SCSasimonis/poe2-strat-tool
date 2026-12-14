@@ -14,6 +14,7 @@
     <div>
       <h1>Trends</h1>
       <p class="lead">A value index for each mechanic's loot, weighted by how much of each item trades. 100 is the first day we have, in divine.</p>
+      <p class="note" id="market-line"></p>
     </div>
   </div>
 
@@ -50,6 +51,9 @@ function indexSpark(m) {
 }
 
 function render(t) {
+  const mk = t.market || {};
+  if (mk["7d"] != null) document.getElementById("market-line").textContent =
+    `For comparison, the whole market moved ${mk["1d"] > 0 ? "+" : ""}${num(mk["1d"], 1)}% over the last day and ${mk["7d"] > 0 ? "+" : ""}${num(mk["7d"], 1)}% over 7 days in divine. A mechanic above that is gaining on the market.`;
   const tb = document.querySelector("#mech tbody");
   const ms = t.mechanics || [];
   if (!ms.length) { tb.innerHTML = `<tr><td colspan="6" class="note">The trend indexes appear after the next hourly update.</td></tr>`; return; }
