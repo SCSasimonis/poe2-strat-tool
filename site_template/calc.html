@@ -13,7 +13,7 @@
   <div class="page-head">
     <div>
       <h1>Calculator</h1>
-      <p class="lead">Enter what one map costs and what it drops on average. Totals use current prices.</p>
+      <p class="lead">Check a strategy's maths before you commit: enter what one map costs and drops on average. Totals use current prices.</p>
     </div>
   </div>
 
@@ -54,7 +54,7 @@
     <button class="btn" type="button" id="reset">Clear</button>
   </div>
   <textarea class="yaml" id="yaml" hidden readonly aria-label="Strategy file"></textarea>
-  <p class="hint" id="yamlHint" hidden>To add it to the leaderboard: on GitHub open the <code>strategies</code> folder, choose <b>Add file → Create new file</b>,
+  <p class="hint" id="yamlHint" hidden>To add it to the strategy board: on GitHub open the <code>strategies</code> folder, choose <b>Add file → Create new file</b>,
     name it <code id="fileName"></code>, paste this in and <b>Commit changes</b>. It appears after the next hourly update.</p>
   <datalist id="items"></datalist>
 </main>
@@ -146,35 +146,42 @@ function load(s) {
 
 const slug = s => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "my-strategy";
 const q = s => /^[\w .()'-]+$/.test(s) && !/^[\d.]+$/.test(s) ? s : JSON.stringify(s);
+// Exports the v2 catalog format: each line's weight is its share of the map's value.
 function toYaml() {
   const name = $("name").value.trim() || "My strategy";
-  const line = l => `    - item: ${q(l.item)}\n      qty: ${l.qty}` + (l.price != null ? `\n      price: ${l.price}` : "");
-  const ins = readRows("inputs"), outs = readRows("outputs");
+  const weighted = rows => {
+    const vals = rows.map(l => {
+      const live = App.priceOf(l.item);
+      const unit = l.price != null ? l.price : live ? live.value : 0;
+      return { item: App.canonical(l.item) || l.item, v: l.qty * (unit || 0) };
+    }).filter(l => l.item);
+    const tot = vals.reduce((t, l) => t + l.v, 0);
+    return vals.map(l => ({ item: l.item, weight: tot > 0 ? Math.max(0.01, +(l.v / tot).toFixed(2)) : +(1 / vals.length).toFixed(2) }));
+  };
+  const outs = weighted(readRows("outputs")), ins = weighted(readRows("inputs")).filter(l => App.priceOf(l.item));
+  const tIn = priceRows(readRows("inputs")).total, tOut = priceRows(readRows("outputs")).total;
+  const k = tOut > 0 ? Math.min(1, Math.max(0, tIn / tOut)) : 0.2;
+  const line = l => `  - item: ${q(l.item)}\n    weight: ${l.weight}`;
   return `id: ${slug(name)}
 name: ${q(name)}
-mechanic: ${q($("mechanic").value.trim() || "general")}
-status: draft
-patch: ""
-minutes_per_map: ${parseFloat($("minutes").value) || 5}
-variance: mixed
-budget_min: 0
-build_gate: ""
+mechanic: ${q(($("mechanic").value.trim() || "general").toLowerCase())}
+tier: unrated
+summary: ""
+cost_share: ${k.toFixed(2)}
 
-atlas:
-  notables: []
-  points: 0
-  planner_url: ""
+drops:
+${outs.length ? outs.map(line).join("\n") : "  []"}
 
-per_map:
-  inputs:
-${ins.length ? ins.map(line).join("\n") : "    []"}
-  outputs:
-${outs.map(line).join("\n")}
+inputs:
+${ins.length ? ins.map(line).join("\n") : "  []"}
 
-notes: |
-  How to run it.
+lottery: []
 
-sources: []
+popularity:
+  backers: []
+  youtube_query: ""
+
+guides: []
 `;
 }
 
@@ -185,9 +192,10 @@ $("reset").onclick = () => { $("start").value = ""; load({}); };
 $("start").onchange = () => {
   const s = (snap.strategies || []).find(x => x.id === $("start").value);
   if (!s) return load({});
-  load({ name: s.name + " (copy)", minutes: s.minutes_per_map, mechanic: s.mechanic,
-         inputs: s.inputs.map(l => ({ item: l.item, qty: l.qty, price: l.value != null && !App.priceOf(l.item) ? (l.qty ? l.value / l.qty : 0) : null })),
-         outputs: s.outputs.map(l => ({ item: l.item, qty: l.qty })) });
+  // The catalog stores value shares, not quantities: start every line at 1 and edit to your own drops.
+  const first = rows => rows.map(r => ({ item: r.items[0].name, qty: 1 }));
+  load({ name: s.name + " (my numbers)", minutes: 5, mechanic: s.mechanic,
+         inputs: first(s.inputs || []), outputs: first(s.drops || []) });
 };
 $("yamlBtn").onclick = () => {
   const y = toYaml();

@@ -13,22 +13,45 @@
   <div class="page-head">
     <div>
       <h1>Strategies</h1>
-      <p class="lead" id="lead">Ranked by profit per hour at current prices.</p>
+      <p class="lead">Popular farming strategies, scored by how the items they drop and use are moving in price. <span id="tally"></span></p>
     </div>
-    <a href="calc.html">Price your own strategy in the calculator</a>
+    <div class="seg" role="group" aria-label="Compare with">
+      <button type="button" data-win="1d">1 day</button><button type="button" data-win="7d">7 days</button><button type="button" data-win="14d">14 days</button>
+    </div>
   </div>
 
   <div class="table-wrap">
     <table class="data" id="strats">
       <thead><tr>
-        <th>Strategy</th><th class="hide-sm">Status</th>
-        <th class="num bar-cell">Profit per hour</th><th class="num hide-sm">Per map</th>
-        <th class="num hide-sm">Min / map</th><th class="num">7 days</th>
+        <th>Strategy</th><th>Signal</th>
+        <th class="num mom-cell">Momentum</th>
+        <th class="num hide-sm">Drops</th><th class="num hide-sm">Costs</th>
+        <th class="num hide-md">Volume</th><th class="hide-md">Confidence</th>
       </tr></thead>
-      <tbody><tr><td colspan="6" class="note">Loading…</td></tr></tbody>
+      <tbody><tr><td colspan="7" class="note">Loading…</td></tr></tbody>
     </table>
   </div>
   <p class="note" id="strat-note"></p>
+
+  <details class="explain">
+    <summary>How the signal works</summary>
+    <div class="explain-body">
+      <p>Each strategy is a basket of its signature drops and the items it uses up, weighted by their rough share of its value.
+        <b>Drops</b> is the weighted price change of what it drops, <b>Costs</b> the same for its inputs, and
+        <b>Momentum</b> is drops minus costs scaled by how much of a map's value goes on inputs.
+        Chase drops like Omen of Chance are left out, because one sale swings their price.</p>
+      <dl class="sig-list">
+        <dt><span class="sig rising">Rising</span></dt><dd>Momentum up 10% or more over 7 days and the drops are still trading.</dd>
+        <dt><span class="sig crowding">Crowding</span></dt><dd>Drops trading 25% more while their price falls 5% or more: many people are farming it.</dd>
+        <dt><span class="sig cooling">Cooling</span></dt><dd>Drops down 10% or more and trading less.</dd>
+        <dt><span class="sig squeeze">Cost squeeze</span></dt><dd>Inputs up 15% or more and at least 10 points faster than the drops.</dd>
+        <dt><span class="sig steady">Steady</span></dt><dd>No clear move.</dd>
+      </dl>
+      <p>The 1-day bar is half the 7-day one; 14 days is a third higher. Until our own hourly history reaches back far enough,
+        past prices come from poe.ninja's daily figures, which start at league launch, and volume isn't known yet.
+        Confidence is high only when 80% of the basket is priced from our own history.</p>
+    </div>
+  </details>
 
   <h2>Biggest price moves this week</h2>
   <div class="movers">
@@ -41,70 +64,117 @@
 <script src="assets/app.js"></script>
 <script>
 "use strict";
-const { esc, num, price, change, itemButton, icon, spark, sparkChange } = App;
+const { esc, num, price, change, itemButton, icon, sparkChange } = App;
 App.header("strategies");
 App.footer();
 
-function lineItems(lines) {
-  if (!lines.length) return `<li><span></span><span></span><span class="note">Nothing</span><span></span></li>`;
-  return lines.map(l => `<li>${icon(l.item, "sm")}<span class="qty">${num(l.qty, l.qty % 1 ? 2 : 0)} ×</span>
-    <span>${App.priceOf(l.item) ? `<button type="button" class="item-name ${App.isUnique(App.priceOf(l.item)) ? "unique" : ""}" data-item="${esc(l.item)}">${esc(l.item)}</button>` : esc(l.item)}</span>
-    <span>${l.value == null ? '<span class="missing">no price</span>' : price(l.value)}</span></li>`).join("");
+const SIG = { rising: "Rising", crowding: "Crowding", cooling: "Cooling", squeeze: "Cost squeeze",
+              steady: "Steady", partial: "Partial data", thin: "Not enough prices", early: "Too early to tell" };
+const CONF = { high: "High", medium: "Medium", low: "Low" };
+const WIN_DAYS = { "1d": 1, "7d": 7, "14d": 14 };
+let win = "7d", data = null;
+try { win = localStorage.getItem("win") || win; } catch (e) {}
+if (!WIN_DAYS[win]) win = "7d";
+const open = new Set();
+
+function momBar(m, max) {
+  if (m == null) return `<span class="note">–</span>`;
+  const w = Math.min(50, Math.abs(m) / max * 50);
+  return `<div class="mom"><div class="mom-track"><span class="mom-zero"></span>
+    <span class="mom-fill ${m < 0 ? "neg" : ""}" style="${m < 0 ? `right:50%` : `left:50%`};width:${w.toFixed(1)}%"></span></div>${change(m)}</div>`;
 }
 
-function render(d) {
-  App.status(d);
-  document.getElementById("banner").innerHTML = App.staleBanner(d);
-  const strats = d.strategies || [];
+function itemLine(it, withChange = true, invert = false) {
+  const p = App.priceOf(it.name);
+  return `<li>${icon(it.name, "sm")}<span>${p ? `<button type="button" class="item-name ${App.isUnique(p) ? "unique" : ""}" data-item="${esc(it.name)}">${esc(it.name)}</button>` : `<span class="note">${esc(it.name)}</span>`}</span>
+    <span class="num">${price(it.value)}</span>${withChange ? ["1d", "7d", "14d"].map(w => `<span class="num">${change(it.change[w], invert)}</span>`).join("") : ""}</li>`;
+}
+
+function basketBlock(title, rows, invert = false) {
+  if (!rows.length) return `<div><h3>${title}</h3><p class="note">None priced on poe.ninja.</p></div>`;
+  const chg = r => ["1d", "7d", "14d"].map(w => `<span class="num">${change(r.change[w], invert)}</span>`).join("");
+  return `<div><h3>${title}</h3>
+    <div class="basket-head"><span>Line</span><span class="num">Weight</span><span class="num">1 day</span><span class="num">7 days</span><span class="num">14 days</span></div>
+    ${rows.map(r => {
+      const single = r.items.length === 1;
+      if (single) {
+        const it = r.items[0], p = App.priceOf(it.name);
+        const nm = p ? `<button type="button" class="item-name ${App.isUnique(p) ? "unique" : ""}" data-item="${esc(it.name)}">${esc(it.name)}</button>` : esc(it.name);
+        return `<div class="basket-line"><div class="basket-row single"><span class="item-cell">${icon(it.name, "sm")}${nm}<span class="note">${price(it.value)}</span></span><span class="num">${num(r.weight * 100, 0)}%</span>${chg(r)}</div></div>`;
+      }
+      return `<div class="basket-line">
+        <div class="basket-row"><span>${esc(r.label)}</span><span class="num">${num(r.weight * 100, 0)}%</span>${chg(r)}</div>
+        <ul class="basket-items">${r.items.map(it => itemLine(it, true, invert)).join("")}</ul></div>`;
+    }).join("")}</div>`;
+}
+
+function detail(s, w) {
+  const days = w.days && w.days < WIN_DAYS[win] - 0.5 ? `The ${WIN_DAYS[win]}-day comparison only reaches back ${num(w.days, 0)} day${w.days >= 1.5 ? "s" : ""}, to league launch.` : "";
+  const src = w.source === "history" ? "Past prices from our own hourly history." : w.source ? "Past prices from poe.ninja's daily figures until our hourly history covers the window." : "";
+  return `<div class="detail-grid">${basketBlock("Signature drops", s.drops)}${basketBlock("Inputs", s.inputs, true)}</div>
+    ${s.lottery.length ? `<h3 class="sub-h">Chase drops, not scored</h3><ul class="chase">${s.lottery.map(l => `<li>${itemButton(l.name)}<span class="num">${price(l.value)}</span><span class="num">${change(l.change[win])}</span></li>`).join("")}</ul>` : ""}
+    <div class="detail-meta">
+      ${s.summary ? `<span>${esc(s.summary)}</span>` : ""}
+    </div>
+    <div class="detail-meta">
+      ${s.investment ? `<span>Investment: ${esc(s.investment)}</span>` : ""}
+      ${s.build_needs ? `<span>Build: ${esc(s.build_needs)}</span>` : ""}
+      <span>Basket priced: ${num(w.priced * 100, 0)}%</span>
+      <span>Cost share: ${num(s.cost_share * 100, 0)}%</span>
+    </div>
+    ${s.backers.length ? `<div class="detail-meta"><span>Backed by ${s.backers.map(b => `${esc(b.name)}${b.rating ? ` (${esc(b.rating)})` : ""}`).join(", ")}</span></div>` : ""}
+    ${s.guides.length ? `<div class="detail-meta">Guides: ${s.guides.map(g => `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.site)}: ${esc(g.title)}</a>${g.updated ? ` <span class="note">(${esc(g.updated)})</span>` : ""}`).join(" ")}</div>` : ""}
+    ${s.coverage_note || days || src ? `<p class="note detail-foot">${[s.coverage_note, days, src].filter(Boolean).map(esc).join(" ")}</p>` : ""}`;
+}
+
+function render() {
+  const d = data, strats = (d.strategies || []).slice();
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.win === win)));
   const tb = document.querySelector("#strats tbody");
-  if (!strats.length) { tb.innerHTML = `<tr><td colspan="6" class="note">No strategies yet. Add one with the calculator.</td></tr>`; return; }
-  const best = strats.find(s => s.complete);
-
-  const max = Math.max(...strats.filter(s => s.complete).map(s => Math.abs(s.profit_per_hour)), 1e-9);
-
-  tb.innerHTML = strats.map((s, i) => {
-    const top = (s.outputs || []).find(o => o.value != null) || (s.outputs || [])[0];
-    const pct = s.complete ? Math.min(100, Math.abs(s.profit_per_hour) / max * 100) : 0;
-    const missing = s.missing_prices.length ? `<span class="item-sub" style="color:var(--warn)">No price for ${s.missing_prices.map(esc).join(", ")}</span>` : `<span class="item-sub">${esc(s.mechanic)}</span>`;
-    return `<tr class="clickable" data-row="${i}" aria-expanded="false">
-      <td><div class="item-cell">${top ? icon(top.item) : ""}<div><span class="strat-name">${esc(s.name)}</span>${missing}</div></div></td>
-      <td class="hide-sm"><span class="status-text-cell ${esc(s.status)}">${{ template: "Placeholder numbers", draft: "Draft", verified: "Verified" }[s.status] || esc(s.status)}</span></td>
-      <td class="num bar-cell"><div class="bar">${s.complete ? `<div class="bar-track"><div class="bar-fill ${s.profit_per_hour < 0 ? "neg" : ""}" style="width:${pct.toFixed(1)}%"></div></div>${price(s.profit_per_hour)}` : '<span class="note">incomplete</span>'}</div></td>
-      <td class="num hide-sm">${price(s.profit_per_map)}</td>
-      <td class="num hide-sm">${num(s.minutes_per_map, s.minutes_per_map % 1 ? 1 : 0)}</td>
-      <td class="num">${change(s.trend_pct)}</td></tr>
-      <tr class="detail-row" id="detail-${i}" hidden><td colspan="6">
-        <div class="detail-grid">
-          <div><h3>Costs per map (${price(s.input_cost, {})})</h3><ul class="line-list">${lineItems(s.inputs || [])}</ul></div>
-          <div><h3>Drops per map (${price(s.output_value)})</h3><ul class="line-list">${lineItems(s.outputs || [])}</ul></div>
-        </div>
-        <div class="detail-meta">
-          <span>Variance: ${esc(s.variance)}</span>
-          ${s.budget_min ? `<span>Starting budget: ${price(s.budget_min)}</span>` : ""}
-          ${s.build_gate ? `<span>Build: ${esc(s.build_gate)}</span>` : ""}
-          ${s.atlas && s.atlas.points ? `<span>Atlas: ${esc(s.atlas.points)} points</span>` : ""}
-          ${s.atlas && s.atlas.planner_url ? `<a href="${esc(s.atlas.planner_url)}" target="_blank" rel="noopener">Atlas planner</a>` : ""}
-          <span class="note">File: strategies/${esc(s.file)}</span>
-        </div>
-        ${s.notes ? `<div class="detail-notes">${esc(s.notes)}</div>` : ""}
-      </td></tr>`;
+  if (!strats.length) { tb.innerHTML = `<tr><td colspan="7" class="note">No strategies in the catalog yet.</td></tr>`; return; }
+  const order = { rising: 0, squeeze: 1, crowding: 2, steady: 3, cooling: 4, thin: 5, early: 6, partial: 7 };
+  strats.sort((a, b) => {
+    const A = a.windows[win], B = b.windows[win];
+    return (order[A.signal] - order[B.signal]) || ((B.momentum ?? -1e9) - (A.momentum ?? -1e9));
+  });
+  const max = Math.max(10, ...strats.map(s => Math.abs(s.windows[win].momentum || 0)));
+  tb.innerHTML = strats.map(s => {
+    const w = s.windows[win];
+    const top = s.drops[0] && s.drops[0].items[0];
+    const isOpen = open.has(s.id);
+    return `<tr class="clickable" data-id="${esc(s.id)}" aria-expanded="${isOpen}" tabindex="0">
+      <td><div class="item-cell">${top ? icon(top.name) : ""}<div><span class="strat-name">${esc(s.name)}</span>
+        <span class="item-sub">Tier ${esc(s.tier)}, ${s.backers.length} backer${s.backers.length === 1 ? "" : "s"}</span></div></div></td>
+      <td><span class="sig ${esc(w.signal)}">${SIG[w.signal] || esc(w.signal)}</span></td>
+      <td class="num mom-cell">${s.coverage === "partial" ? `<span class="note">–</span>` : momBar(w.momentum, max)}</td>
+      <td class="num hide-sm">${change(w.drops)}</td>
+      <td class="num hide-sm">${change(w.costs, true)}</td>
+      <td class="num hide-md">${change(w.volume)}</td>
+      <td class="hide-md"><span class="conf ${esc(w.confidence)}">${CONF[w.confidence] || ""}</span></td></tr>
+      <tr class="detail-row" id="detail-${esc(s.id)}" ${isOpen ? "" : "hidden"}><td colspan="7">${detail(s, w)}</td></tr>`;
   }).join("");
 
-  tb.querySelectorAll("tr[data-row]").forEach(tr => {
-    tr.tabIndex = 0;
+  tb.querySelectorAll("tr[data-id]").forEach(tr => {
     const toggle = e => {
-      if (e.target.closest("[data-item]")) return;
-      const det = document.getElementById("detail-" + tr.dataset.row);
+      if (e.target.closest("[data-item], a")) return;
+      const det = document.getElementById("detail-" + tr.dataset.id);
       det.hidden = !det.hidden; tr.setAttribute("aria-expanded", String(!det.hidden));
+      det.hidden ? open.delete(tr.dataset.id) : open.add(tr.dataset.id);
     };
     tr.addEventListener("click", toggle);
     tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
   });
-  const tpl = strats.filter(s => s.status === "template").length;
-  document.getElementById("strat-note").textContent = (tpl ? `${tpl} of ${strats.length} use placeholder numbers until real drop data is added. ` : "") + "Click a row for costs, drops and notes.";
 
-  // Movers: meaningful items only (≥ 10 exalts, real trading depth), ranked by 7-day change.
-  // Moves beyond ±300% are almost always thin markets or mispriced listings, so they're left out.
+  const counts = {};
+  strats.forEach(s => { const k = s.windows[win].signal; counts[k] = (counts[k] || 0) + 1; });
+  const parts = ["rising", "squeeze", "crowding", "cooling"].filter(k => counts[k]).map(k => `${counts[k]} ${SIG[k].toLowerCase()}`);
+  document.getElementById("tally").textContent = parts.length ? `Over ${WIN_DAYS[win] === 1 ? "the last day" : `${WIN_DAYS[win]} days`}: ${parts.join(", ")}.` : "";
+  const probs = (d.catalog_problems || []).flatMap(p => p.items);
+  document.getElementById("strat-note").textContent = "Click a row for its basket, chase drops, backers and guides."
+    + (probs.length ? ` Not on poe.ninja this hour: ${probs.join(", ")}.` : "");
+}
+
+function movers(d) {
   const ex = App.priceOf("Exalted Orb");
   const floor = ex ? ex.value * 10 : 0.05;
   const pool = Object.entries(d.prices || {}).filter(([n, p]) => {
@@ -118,8 +188,22 @@ function render(d) {
   document.getElementById("down").innerHTML = pool.filter(([, p]) => sparkChange(p.spark) < 0).reverse().slice(0, 8).map(row).join("") || `<li class="note">No clear fallers this week.</li>`;
 }
 
-App.loadSnapshot().then(render).catch(e => {
-  document.querySelector("#strats tbody").innerHTML = `<tr><td colspan="6" class="note">Prices didn't load (${esc(e.message)}). The hourly job may not have run yet.</td></tr>`;
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  win = b.dataset.win;
+  try { localStorage.setItem("win", win); } catch (e) {}
+  if (data) render();
+}));
+
+App.loadSnapshot().then(d => {
+  data = d;
+  App.status(d);
+  document.getElementById("banner").innerHTML = App.staleBanner(d);
+  if (!d.strategies || !d.strategies.length || !d.strategies[0].windows) {
+    document.querySelector("#strats tbody").innerHTML = `<tr><td colspan="7" class="note">The new strategy scores appear after the next hourly update.</td></tr>`;
+  } else render();
+  movers(d);
+}).catch(e => {
+  document.querySelector("#strats tbody").innerHTML = `<tr><td colspan="7" class="note">Prices didn't load (${esc(e.message)}). The hourly job may not have run yet.</td></tr>`;
 });
 </script>
 </body>
