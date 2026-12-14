@@ -3,140 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PoE2 Strat Tool</title>
-<style>
-  :root { --bg:#14120f; --panel:#1d1a16; --line:#332e27; --ink:#e8e0d2; --quiet:#a3998a;
-          --gold:#c8a464; --good:#7fb069; --bad:#d4674f; --warn:#d9a441; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
-  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
-  h1 { font-size: 22px; margin: 0 0 4px; color: var(--gold); letter-spacing: .3px; }
-  h2 { font-size: 16px; margin: 32px 0 10px; color: var(--gold); }
-  .meta { color: var(--quiet); font-size: 13px; display:flex; flex-wrap:wrap; gap: 6px 16px; }
-  .banner { margin: 14px 0 0; padding: 10px 14px; border:1px solid var(--warn); border-radius:8px; color:var(--warn); }
-  table { width:100%; border-collapse: collapse; background: var(--panel); border:1px solid var(--line); border-radius: 8px; overflow:hidden; }
-  th, td { padding: 8px 10px; text-align:left; border-bottom:1px solid var(--line); vertical-align: top; }
-  th { font-size: 12px; text-transform: uppercase; letter-spacing:.5px; color: var(--quiet); font-weight: 600; }
-  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
-  tr.strat { cursor:pointer; }
-  tr.strat:hover { background:#25211b; }
-  .chip { display:inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; border:1px solid var(--line); color: var(--quiet); }
-  .chip.verified { color: var(--good); border-color: var(--good); }
-  .chip.draft { color: var(--gold); border-color: var(--gold); }
-  .chip.template { color: var(--quiet); }
-  .up { color: var(--good); } .down { color: var(--bad); }
-  .missing { color: var(--warn); font-size: 13px; }
-  .detail td { background:#191612; }
-  .detail .cols { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .detail h3 { font-size: 13px; margin: 0 0 6px; color: var(--quiet); text-transform: uppercase; letter-spacing:.5px; }
-  .detail ul { margin:0; padding-left: 18px; }
-  .notes { white-space: pre-wrap; margin-top: 10px; }
-  input[type=search] { width: 100%; max-width: 360px; padding: 8px 10px; border-radius: 6px; border:1px solid var(--line); background: var(--panel); color: var(--ink); margin-bottom: 10px; }
-  .ok { color: var(--good); } .fail { color: var(--bad); }
-  footer { margin-top: 40px; color: var(--quiet); font-size: 12px; }
-  a { color: var(--gold); }
-  @media (max-width: 700px) { .hide-sm { display:none; } .detail .cols { grid-template-columns: 1fr; } }
-</style>
+<title>Strategies · PoE2 Strat Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
-<main>
-  <h1>PoE2 Strat Tool</h1>
-  <p style="margin:0 0 8px"><a href="calc.html">Test your own strat in the calculator →</a></p>
-  <div class="meta" id="meta">Loading…</div>
+<header class="topbar" id="topbar"></header>
+<main class="page">
   <div id="banner"></div>
+  <div class="page-head">
+    <div>
+      <h1>Farming strategies</h1>
+      <p class="lead" id="lead">Ranked by profit per hour at this hour's prices.</p>
+    </div>
+    <a class="btn" href="calc.html">Price your own strat</a>
+  </div>
 
-  <h2>Strategies by profit per hour</h2>
-  <table>
-    <thead><tr>
-      <th>#</th><th>Strategy</th><th class="hide-sm">Mechanic</th><th>Status</th>
-      <th class="num">Per hour</th><th class="num hide-sm">Per map</th>
-      <th class="num hide-sm">Min/map</th><th class="num">Trend</th>
-    </tr></thead>
-    <tbody id="strats"></tbody>
-  </table>
-  <div id="errors"></div>
+  <div class="table-wrap">
+    <table class="data" id="strats">
+      <thead><tr>
+        <th>Strategy</th><th class="hide-sm">Status</th>
+        <th class="num bar-cell">Profit per hour</th><th class="num hide-sm">Per map</th>
+        <th class="num hide-sm">Min / map</th><th class="num">7 days</th>
+      </tr></thead>
+      <tbody><tr><td colspan="6" class="note">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <p class="note" id="strat-note"></p>
 
-  <h2>Prices</h2>
-  <input type="search" id="q" placeholder="Search items…" aria-label="Search items">
-  <table>
-    <thead><tr><th>Item</th><th class="hide-sm">Category</th><th class="num">Price</th><th class="num">7-day</th></tr></thead>
-    <tbody id="prices"></tbody>
-  </table>
-
-  <footer>
-    Data: <a href="https://poe.ninja">poe.ninja</a> and the official PoE Currency Exchange API, collected once an hour.
-    Estimates use placeholder numbers until a strategy is marked draft or verified.<br>
-    This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
-  </footer>
+  <h2>Biggest moves this week</h2>
+  <div class="movers">
+    <div class="table-wrap"><div class="panel-head">Rising</div><ul class="mover-list" id="up"></ul></div>
+    <div class="table-wrap"><div class="panel-head">Falling</div><ul class="mover-list" id="down"></ul></div>
+  </div>
+  <p class="note">Items worth at least 10 exalts with steady trading. Click any item for its details and price history.</p>
 </main>
+<footer class="foot" id="foot"></footer>
+<script src="assets/app.js"></script>
 <script>
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt = v => v == null ? "–" : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3);
-const ago = ts => { const m = Math.round((Date.now()/1000 - ts)/60); return m < 60 ? `${m} min ago` : `${Math.round(m/60)} h ago`; };
-const sparkChange = sp => sp && typeof sp.totalChange === "number" ? sp.totalChange : null;
-const trendCell = t => t == null ? "–" : `<span class="${t >= 0 ? "up" : "down"}">${t > 0 ? "+" : ""}${t.toFixed(1)}%</span>`;
+"use strict";
+const { esc, num, price, change, itemButton, icon, spark, sparkChange } = App;
+App.header("strategies");
+App.footer();
 
-let snap = null;
-
-function renderMeta() {
-  const src = Object.entries(snap.sources || {}).map(([k, v]) =>
-    `<span>${esc(k.replace("_", " "))}: <span class="${v.ok ? "ok" : "fail"}">${v.ok ? "ok" : "failed"}</span></span>`).join("");
-  document.getElementById("meta").innerHTML =
-    `<span>League: ${esc(snap.league || "unknown")}</span>` +
-    `<span>Prices in: ${esc(snap.primary_currency || "primary currency")}</span>` +
-    `<span>Updated ${ago(snap.generated_at)}</span>` + src;
-  const old = Date.now()/1000 - snap.generated_at > 3 * 3600;
-  document.getElementById("banner").innerHTML = snap.stale || old
-    ? `<div class="banner">Prices may be out of date: ${snap.stale ? "the last run couldn't fetch new data." : "no update for over 3 hours."}</div>` : "";
+function lineItems(lines) {
+  if (!lines.length) return `<li><span></span><span></span><span class="note">Nothing</span><span></span></li>`;
+  return lines.map(l => `<li>${icon(l.item, "sm")}<span class="qty">${num(l.qty, l.qty % 1 ? 2 : 0)} ×</span>
+    <span>${App.priceOf(l.item) ? `<button type="button" class="item-name ${App.isUnique(App.priceOf(l.item)) ? "unique" : ""}" data-item="${esc(l.item)}">${esc(l.item)}</button>` : esc(l.item)}</span>
+    <span>${l.value == null ? '<span class="missing">no price</span>' : price(l.value)}</span></li>`).join("");
 }
 
-function renderStrats() {
-  const rows = (snap.strategies || []).map((s, i) => {
-    const missing = s.missing_prices.length ? `<div class="missing">No price for: ${s.missing_prices.map(esc).join(", ")}</div>` : "";
-    const lines = arr => arr.map(l => `<li>${esc(l.qty)} × ${esc(l.item)} = ${fmt(l.value)}</li>`).join("") || "<li>none</li>";
-    const atlas = s.atlas && (s.atlas.points || (s.atlas.notables || []).length || s.atlas.planner_url)
-      ? `<p>Atlas: ${esc(s.atlas.points || "?")} points${(s.atlas.notables || []).length ? " · " + s.atlas.notables.map(esc).join(", ") : ""}
-         ${s.atlas.planner_url ? ` · <a href="${esc(s.atlas.planner_url)}" target="_blank" rel="noopener">planner</a>` : ""}</p>` : "";
-    return `<tr class="strat" data-i="${i}">
-      <td>${i + 1}</td><td><strong>${esc(s.name)}</strong>${missing}</td>
-      <td class="hide-sm">${esc(s.mechanic)}</td><td><span class="chip ${esc(s.status)}">${esc(s.status)}</span></td>
-      <td class="num">${s.complete ? fmt(s.profit_per_hour) : "partial"}</td>
-      <td class="num hide-sm">${fmt(s.profit_per_map)}</td><td class="num hide-sm">${esc(s.minutes_per_map)}</td>
-      <td class="num">${trendCell(s.trend_pct)}</td></tr>
-      <tr class="detail" id="d${i}" hidden><td colspan="8">
-        <div class="cols"><div><h3>Inputs per map (${fmt(s.input_cost)})</h3><ul>${lines(s.inputs)}</ul></div>
-        <div><h3>Outputs per map (${fmt(s.output_value)})</h3><ul>${lines(s.outputs)}</ul></div></div>
-        ${atlas}
-        <p>Variance: ${esc(s.variance)}${s.budget_min ? ` · Budget: ${fmt(s.budget_min)}` : ""}${s.build_gate ? ` · Build: ${esc(s.build_gate)}` : ""}</p>
-        ${s.notes ? `<div class="notes">${esc(s.notes)}</div>` : ""}
+function render(d) {
+  App.status(d);
+  document.getElementById("banner").innerHTML = App.staleBanner(d);
+  const strats = d.strategies || [];
+  const tb = document.querySelector("#strats tbody");
+  if (!strats.length) { tb.innerHTML = `<tr><td colspan="6" class="note">No strategies yet. Add one with the calculator.</td></tr>`; return; }
+  const best = strats.find(s => s.complete);
+  if (best) document.getElementById("lead").innerHTML =
+    `Best right now: <strong>${esc(best.name)}</strong> at ${price(best.profit_per_hour)} an hour${best.status === "template" ? " (placeholder numbers)" : ""}.`;
+  const max = Math.max(...strats.filter(s => s.complete).map(s => Math.abs(s.profit_per_hour)), 1e-9);
+
+  tb.innerHTML = strats.map((s, i) => {
+    const top = (s.outputs || []).find(o => o.value != null) || (s.outputs || [])[0];
+    const pct = s.complete ? Math.min(100, Math.abs(s.profit_per_hour) / max * 100) : 0;
+    const missing = s.missing_prices.length ? `<span class="item-sub" style="color:var(--warn)">No price for ${s.missing_prices.map(esc).join(", ")}</span>` : `<span class="item-sub">${esc(s.mechanic)}</span>`;
+    return `<tr class="clickable" data-row="${i}" aria-expanded="false">
+      <td><div class="item-cell">${top ? icon(top.item) : ""}<div><span style="font-weight:500">${esc(s.name)}</span>${missing}</div></div></td>
+      <td class="hide-sm"><span class="chip ${esc(s.status)}">${esc(s.status)}</span></td>
+      <td class="num bar-cell"><div class="bar">${s.complete ? `<div class="bar-track"><div class="bar-fill ${s.profit_per_hour < 0 ? "neg" : ""}" style="width:${pct.toFixed(1)}%"></div></div>${price(s.profit_per_hour)}` : '<span class="note">incomplete</span>'}</div></td>
+      <td class="num hide-sm">${price(s.profit_per_map)}</td>
+      <td class="num hide-sm">${num(s.minutes_per_map, s.minutes_per_map % 1 ? 1 : 0)}</td>
+      <td class="num">${change(s.trend_pct)}</td></tr>
+      <tr class="detail-row" id="detail-${i}" hidden><td colspan="6">
+        <div class="detail-grid">
+          <div><h3>Costs per map (${price(s.input_cost, {})})</h3><ul class="line-list">${lineItems(s.inputs || [])}</ul></div>
+          <div><h3>Drops per map (${price(s.output_value)})</h3><ul class="line-list">${lineItems(s.outputs || [])}</ul></div>
+        </div>
+        <div class="detail-meta">
+          <span>Variance: ${esc(s.variance)}</span>
+          ${s.budget_min ? `<span>Starting budget: ${price(s.budget_min)}</span>` : ""}
+          ${s.build_gate ? `<span>Build: ${esc(s.build_gate)}</span>` : ""}
+          ${s.atlas && s.atlas.points ? `<span>Atlas: ${esc(s.atlas.points)} points</span>` : ""}
+          ${s.atlas && s.atlas.planner_url ? `<a href="${esc(s.atlas.planner_url)}" target="_blank" rel="noopener">Atlas planner</a>` : ""}
+          <span class="note">File: strategies/${esc(s.file)}</span>
+        </div>
+        ${s.notes ? `<div class="detail-notes">${esc(s.notes)}</div>` : ""}
       </td></tr>`;
   }).join("");
-  const tb = document.getElementById("strats");
-  tb.innerHTML = rows || `<tr><td colspan="8">No strategies yet.</td></tr>`;
-  tb.querySelectorAll("tr.strat").forEach(tr => tr.addEventListener("click", () => {
-    const d = document.getElementById("d" + tr.dataset.i); d.hidden = !d.hidden;
-  }));
-  const errs = snap.strategy_errors || [];
-  document.getElementById("errors").innerHTML = errs.length
-    ? `<div class="banner">Strategy files with errors: ${errs.map(e => esc(e.file + ": " + e.error)).join("; ")}</div>` : "";
+
+  tb.querySelectorAll("tr[data-row]").forEach(tr => {
+    tr.tabIndex = 0;
+    const toggle = e => {
+      if (e.target.closest("[data-item]")) return;
+      const det = document.getElementById("detail-" + tr.dataset.row);
+      det.hidden = !det.hidden; tr.setAttribute("aria-expanded", String(!det.hidden));
+    };
+    tr.addEventListener("click", toggle);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
+  });
+  const tpl = strats.filter(s => s.status === "template").length;
+  document.getElementById("strat-note").textContent = (tpl ? `${tpl} of ${strats.length} strategies still use placeholder numbers. ` : "") + "Click a row for costs, drops and notes.";
+
+  // Movers: meaningful items only (≥ 10 exalts, enough trading), ranked by 7-day change.
+  const ex = App.priceOf("Exalted Orb");
+  const floor = ex ? ex.value * 10 : 0.05;
+  const pool = Object.entries(d.prices || {}).filter(([n, p]) => !p.stale && p.value >= floor && sparkChange(p.spark) != null
+    && (p.kind === "item" ? (p.listings || 0) >= 10 : (p.volume || 0) >= 5));
+  pool.sort((a, b) => sparkChange(b[1].spark) - sparkChange(a[1].spark));
+  const row = ([n, p]) => `<li>${itemButton(n, App.label(p.category))}<span class="num">${price(p.value)}</span><span class="num">${change(sparkChange(p.spark))}</span></li>`;
+  document.getElementById("up").innerHTML = pool.filter(([, p]) => sparkChange(p.spark) > 0).slice(0, 8).map(row).join("") || `<li class="note">No clear risers this week.</li>`;
+  document.getElementById("down").innerHTML = pool.filter(([, p]) => sparkChange(p.spark) < 0).reverse().slice(0, 8).map(row).join("") || `<li class="note">No clear fallers this week.</li>`;
 }
 
-function renderPrices() {
-  const q = document.getElementById("q").value.trim().toLowerCase();
-  const items = Object.entries(snap.prices || {})
-    .filter(([n]) => !q || n.toLowerCase().includes(q))
-    .sort((a, b) => b[1].value - a[1].value).slice(0, 200);
-  document.getElementById("prices").innerHTML = items.map(([n, p]) =>
-    `<tr><td>${esc(n)}${p.stale ? ' <span class="chip">stale</span>' : ""}</td><td class="hide-sm">${esc(p.category)}</td>
-     <td class="num">${fmt(p.value)}</td><td class="num">${trendCell(sparkChange(p.spark))}</td></tr>`).join("")
-    || `<tr><td colspan="4">No matches.</td></tr>`;
-}
-
-fetch("data/snapshot.json", {cache: "no-cache"})
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(d => { snap = d; renderMeta(); renderStrats(); renderPrices();
-               document.getElementById("q").addEventListener("input", renderPrices); })
-  .catch(e => { document.getElementById("meta").textContent = "Couldn't load data/snapshot.json (" + e.message + "). Has the hourly job run yet?"; });
+App.loadSnapshot().then(render).catch(e => {
+  document.querySelector("#strats tbody").innerHTML = `<tr><td colspan="6" class="note">Prices didn't load (${esc(e.message)}). The hourly job may not have run yet.</td></tr>`;
+});
 </script>
 </body>
 </html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market · PoE2 Strat Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<main class="page">
+  <div id="banner"></div>
+  <div class="page-head">
+    <div>
+      <h1 id="title">Market</h1>
+      <p class="lead" id="lead">Every item poe.ninja prices this league. Click one for its stats and price history.</p>
+    </div>
+  </div>
+  <div class="market">
+    <nav class="rail" id="rail" aria-label="Categories"></nav>
+    <div>
+      <div class="toolbar">
+        <select class="input rail-select" id="cat-select" aria-label="Category"></select>
+        <input class="search" id="q" type="search" placeholder="Search items" aria-label="Search items">
+        <span class="note" id="count"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="data" id="items">
+          <thead><tr>
+            <th class="sortable" data-sort="name">Item</th>
+            <th class="num sortable" data-sort="value" aria-sort="descending">Price</th>
+            <th class="num hide-sm">Last 7 days</th>
+            <th class="num sortable" data-sort="change">Change</th>
+            <th class="num sortable hide-sm" data-sort="depth" id="depth-h">Volume</th>
+          </tr></thead>
+          <tbody><tr><td colspan="5" class="note">Loading…</td></tr></tbody>
+        </table>
+        <button class="more" id="more" hidden>Show more</button>
+      </div>
+    </div>
+  </div>
+</main>
+<footer class="foot" id="foot"></footer>
+<script src="assets/app.js"></script>
+<script>
+"use strict";
+const { esc, num, price, change, itemButton, spark, sparkChange } = App;
+App.header("market");
+App.footer();
+
+// Short rail names: the group heading already says "Unique items".
+const label = c => App.label(c).replace(/^Unique (?!tablets)/, "").replace(/^./, m => m.toUpperCase());
+const state = { cat: "Currency", q: "", sort: "value", dir: -1, shown: 100 };
+let all = [];
+
+function rows() {
+  const q = App.norm(state.q);
+  let list = all.filter(it => q ? App.norm(it.name).includes(q) : it.category === state.cat);
+  const key = { name: it => it.name.toLowerCase(), value: it => it.value, change: it => it.change ?? -Infinity, depth: it => it.depth ?? -1 }[state.sort];
+  list.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * state.dir);
+  return list;
+}
+
+function render() {
+  const list = rows();
+  const shown = list.slice(0, state.shown);
+  const isItems = shown.some(it => it.kind === "item") && !shown.some(it => it.kind === "exchange");
+  document.getElementById("depth-h").textContent = isItems ? "Listings" : "Volume";
+  document.getElementById("title").textContent = state.q ? "Search results" : App.label(state.cat);
+  document.getElementById("count").textContent = `${list.length} item${list.length === 1 ? "" : "s"}`;
+  const tb = document.querySelector("#items tbody");
+  tb.innerHTML = shown.map(it => `<tr class="clickable" data-item="${esc(it.name)}">
+      <td>${itemButton(it.name, it.sub)}</td>
+      <td class="num">${price(it.value)}</td>
+      <td class="num hide-sm">${spark(it.spark)}</td>
+      <td class="num">${change(it.change)}</td>
+      <td class="num hide-sm">${it.kind === "item" ? num(it.depth, 0) : price(it.depth, { forceDivine: true })}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="note">${state.q ? "No items match that search." : "No items in this category this hour."}</td></tr>`;
+  const more = document.getElementById("more");
+  more.hidden = list.length <= state.shown;
+  more.textContent = `Show ${Math.min(100, list.length - state.shown)} more`;
+  document.querySelectorAll("th[data-sort]").forEach(th => th.setAttribute("aria-sort", th.dataset.sort === state.sort ? (state.dir < 0 ? "descending" : "ascending") : "none"));
+  document.querySelectorAll("#rail button").forEach(b => b.setAttribute("aria-pressed", String(!state.q && b.dataset.cat === state.cat)));
+  document.getElementById("cat-select").value = state.cat;
+  history.replaceState(null, "", state.q ? `#q=${encodeURIComponent(state.q)}` : `#${state.cat}`);
+}
+
+App.loadSnapshot().then(d => {
+  App.status(d);
+  document.getElementById("banner").innerHTML = App.staleBanner(d);
+  App.loadItems().then(x => {  // base type under unique names, once details arrive
+    const det = x.items || {};
+    all.forEach(it => { if (det[it.name] && det[it.name].base) it.sub = det[it.name].base; });
+    render();
+  });
+  all = Object.entries(d.prices || {}).filter(([, p]) => !p.stale).map(([name, p]) => ({
+    name, value: p.value, kind: p.kind, category: p.category, spark: p.spark, change: sparkChange(p.spark),
+    depth: p.kind === "item" ? p.listings : p.volume, sub: "",
+  }));
+  const counts = {};
+  all.forEach(it => counts[it.category] = (counts[it.category] || 0) + 1);
+  const groups = [["Currency & fragments", c => !c.startsWith("Unique") && c !== "PrecursorTablets"], ["Unique items", c => c.startsWith("Unique") || c === "PrecursorTablets"]];
+  const cats = Object.keys(counts);
+  document.getElementById("rail").innerHTML = groups.map(([g, f]) => `<h3>${g}</h3>` +
+    cats.filter(f).sort((a, b) => label(a).localeCompare(label(b))).map(c => `<button type="button" data-cat="${esc(c)}"><span>${esc(label(c))}</span><span class="count">${counts[c]}</span></button>`).join("")).join("");
+  document.getElementById("cat-select").innerHTML = cats.sort((a, b) => label(a).localeCompare(label(b))).map(c => `<option value="${esc(c)}">${esc(label(c))} (${counts[c]})</option>`).join("");
+  document.querySelectorAll("#rail button").forEach(b => b.onclick = () => { state.cat = b.dataset.cat; state.q = ""; document.getElementById("q").value = ""; state.shown = 100; render(); });
+  document.getElementById("cat-select").onchange = e => { state.cat = e.target.value; state.q = ""; document.getElementById("q").value = ""; state.shown = 100; render(); };
+
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.startsWith("q=")) { state.q = h.slice(2); document.getElementById("q").value = state.q; }
+  else if (counts[h]) state.cat = h;
+  else if (!counts[state.cat]) state.cat = cats[0];
+  render();
+}).catch(e => {
+  document.querySelector("#items tbody").innerHTML = `<tr><td colspan="5" class="note">Prices didn't load (${esc(e.message)}).</td></tr>`;
+});
+
+document.getElementById("q").addEventListener("input", e => { state.q = e.target.value; state.shown = 100; render(); });
+document.getElementById("more").onclick = () => { state.shown += 100; render(); };
+document.querySelectorAll("th[data-sort]").forEach(th => {
+  th.tabIndex = 0;
+  const go = () => { const k = th.dataset.sort; state.dir = state.sort === k ? -state.dir : (k === "name" ? 1 : -1); state.sort = k; render(); };
+  th.onclick = go; th.onkeydown = e => { if (e.key === "Enter") go(); };
+});
+</script>
+</body>
+</html>

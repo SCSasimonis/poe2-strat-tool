@@ -3,101 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Strat calculator · PoE2 Strat Tool</title>
-<style>
-  :root { --bg:#14120f; --panel:#1d1a16; --line:#332e27; --ink:#e8e0d2; --quiet:#a3998a;
-          --gold:#c8a464; --good:#7fb069; --bad:#d4674f; --warn:#d9a441; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
-  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
-  h1 { font-size: 22px; margin: 0 0 4px; color: var(--gold); }
-  h2 { font-size: 15px; margin: 0 0 10px; color: var(--gold); }
-  a { color: var(--gold); }
-  .meta { color: var(--quiet); font-size: 13px; }
-  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
-  .card { background: var(--panel); border:1px solid var(--line); border-radius: 8px; padding: 14px; }
-  .row { display:grid; grid-template-columns: 1fr 70px 80px 90px 28px; gap: 6px; align-items:center; margin-bottom: 6px; }
-  .row.head { color: var(--quiet); font-size: 11px; text-transform: uppercase; letter-spacing:.5px; }
-  input, select, textarea { width:100%; padding: 7px 8px; border-radius: 6px; border:1px solid var(--line); background:#15130f; color: var(--ink); font: inherit; }
-  input.num { text-align:right; }
-  input.missing { border-color: var(--warn); }
-  .val { text-align:right; font-variant-numeric: tabular-nums; font-size: 14px; }
-  .val.missing { color: var(--warn); font-size: 12px; }
-  button { background: #2a251e; color: var(--ink); border:1px solid var(--line); border-radius: 6px; padding: 7px 12px; font: inherit; cursor:pointer; }
-  button:hover { border-color: var(--gold); }
-  button.x { padding: 4px 0; width: 28px; color: var(--quiet); }
-  button.primary { background: var(--gold); color: #1a160f; border-color: var(--gold); font-weight: 600; }
-  .setup { display:grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; margin-top: 18px; }
-  label { display:block; font-size: 12px; color: var(--quiet); margin-bottom: 4px; }
-  .result { display:grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
-  .stat { background: var(--panel); border:1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-  .stat .k { color: var(--quiet); font-size: 12px; text-transform: uppercase; letter-spacing:.5px; }
-  .stat .v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
-  .stat .s { color: var(--quiet); font-size: 12px; }
-  .stat.main { border-color: var(--gold); }
-  .pos { color: var(--good); } .neg { color: var(--bad); }
-  .warn { color: var(--warn); margin-top: 10px; font-size: 13px; }
-  .actions { display:flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
-  textarea { font: 13px/1.4 ui-monospace, Consolas, monospace; min-height: 220px; margin-top: 10px; }
-  .hint { color: var(--quiet); font-size: 13px; margin-top: 8px; }
-  @media (max-width: 800px) { .grid, .setup, .result { grid-template-columns: 1fr; } }
-</style>
+<title>Calculator · PoE2 Strat Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
-<main>
-  <h1>Strat calculator</h1>
-  <div class="meta"><a href="./">← Leaderboard</a> · <span id="meta">Loading prices…</span></div>
-
-  <div class="setup">
-    <div><label for="name">Strategy name</label><input id="name" placeholder="e.g. Breach + delirium juicing"></div>
-    <div><label for="minutes">Minutes per map</label><input id="minutes" class="num" type="number" min="0.5" step="0.5" value="5"></div>
-    <div><label for="mechanic">Mechanic</label><input id="mechanic" placeholder="breach"></div>
-    <div><label for="start">Start from</label><select id="start"><option value="">Blank</option></select></div>
+<header class="topbar" id="topbar"></header>
+<main class="page">
+  <div id="banner"></div>
+  <div class="page-head">
+    <div>
+      <h1>Strategy calculator</h1>
+      <p class="lead">Enter what one map costs and what it drops on average. Profit updates as you type, at this hour's prices.</p>
+    </div>
   </div>
 
-  <div class="result">
-    <div class="stat main"><div class="k">Profit per hour</div><div class="v" id="pph">–</div><div class="s" id="pph2"></div></div>
-    <div class="stat"><div class="k">Profit per map</div><div class="v" id="ppm">–</div><div class="s" id="ppm2"></div></div>
-    <div class="stat"><div class="k">Cost per map</div><div class="v" id="cost">–</div><div class="s" id="cost2"></div></div>
-    <div class="stat"><div class="k">Drops per map</div><div class="v" id="out">–</div><div class="s" id="out2"></div></div>
+  <div class="form-grid">
+    <div><label class="f" for="name">Strategy name</label><input class="input" id="name" placeholder="Breach and delirium juicing"></div>
+    <div><label class="f" for="minutes">Minutes per map</label><input class="input num" id="minutes" type="number" min="0.5" step="0.5" value="5"></div>
+    <div><label class="f" for="mechanic">Mechanic</label><input class="input" id="mechanic" placeholder="breach"></div>
+    <div><label class="f" for="start">Start from</label><select class="input" id="start"><option value="">Blank</option></select></div>
   </div>
-  <div class="warn" id="warn"></div>
 
-  <div class="grid">
-    <div class="card">
-      <h2>Cost per map</h2>
-      <div class="row head"><span>Item</span><span>Qty</span><span>Fixed price</span><span style="text-align:right">Value</span><span></span></div>
+  <div class="kpis" aria-live="polite">
+    <div class="kpi"><div class="kpi-k">Profit per hour</div><div class="kpi-v" id="pph">–</div><div class="kpi-s" id="pph-s"></div></div>
+    <div class="kpi"><div class="kpi-k">Profit per map</div><div class="kpi-v" id="ppm">–</div><div class="kpi-s" id="ppm-s"></div></div>
+    <div class="kpi"><div class="kpi-k">Cost per map</div><div class="kpi-v" id="cost">–</div></div>
+    <div class="kpi"><div class="kpi-k">Drops per map</div><div class="kpi-v" id="out">–</div></div>
+  </div>
+  <p class="warn-text" id="warn" role="status"></p>
+
+  <div class="two-col">
+    <section class="panel" aria-labelledby="in-h">
+      <h2 id="in-h">Costs per map</h2>
+      <div class="calc-row calc-head" aria-hidden="true"><span></span><span>Item</span><span>Qty</span><span class="fixed-col">Fixed price</span><span style="text-align:right">Value</span><span></span></div>
       <div id="inputs"></div>
-      <button type="button" id="addIn">+ Add cost</button>
-      <div class="hint">Waystones you drop yourself: set a fixed price of 0.</div>
-    </div>
-    <div class="card">
-      <h2>Drops per map</h2>
-      <div class="row head"><span>Item</span><span>Qty</span><span>Fixed price</span><span style="text-align:right">Value</span><span></span></div>
+      <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="addIn">Add cost</button></div>
+      <p class="hint">Waystones and tablets you drop yourself: set a fixed price of 0.</p>
+    </section>
+    <section class="panel" aria-labelledby="out-h">
+      <h2 id="out-h">Drops per map</h2>
+      <div class="calc-row calc-head" aria-hidden="true"><span></span><span>Item</span><span>Qty</span><span class="fixed-col">Fixed price</span><span style="text-align:right">Value</span><span></span></div>
       <div id="outputs"></div>
-      <button type="button" id="addOut">+ Add drop</button>
-      <div class="hint">Average per map. Use decimals for rare drops (0.05 = one in 20 maps).</div>
-    </div>
+      <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="addOut">Add drop</button></div>
+      <p class="hint">Use decimals for rare drops: 0.05 means one in 20 maps.</p>
+    </section>
   </div>
 
   <div class="actions">
-    <button type="button" class="primary" id="yamlBtn">Make strategy file</button>
-    <button type="button" id="reset">Clear</button>
+    <button class="btn primary" type="button" id="yamlBtn">Make strategy file</button>
+    <button class="btn" type="button" id="reset">Clear</button>
   </div>
-  <textarea id="yaml" hidden readonly></textarea>
-  <div class="hint" id="yamlHint" hidden>
-    To put this on the leaderboard: on GitHub open the <code>strategies</code> folder → <b>Add file → Create new file</b>,
-    name it <code id="fileName"></code>, paste this in, and <b>Commit</b>. It appears after the next hourly update.
-  </div>
-
+  <textarea class="yaml" id="yaml" hidden readonly aria-label="Strategy file"></textarea>
+  <p class="hint" id="yamlHint" hidden>To add it to the leaderboard: on GitHub open the <code>strategies</code> folder, choose <b>Add file → Create new file</b>,
+    name it <code id="fileName"></code>, paste this in and <b>Commit changes</b>. It appears after the next hourly update.</p>
   <datalist id="items"></datalist>
-  <p class="hint" style="margin-top:32px">Prices from poe.ninja, refreshed hourly. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
 </main>
+<footer class="foot" id="foot"></footer>
+<script src="assets/app.js"></script>
 <script>
+"use strict";
+const { esc, norm, num, price } = App;
 const $ = id => document.getElementById(id);
-const norm = s => String(s || "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
-const fmt = v => v == null || !isFinite(v) ? "–" : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3);
-let snap = null, lookup = {}, unit = "divine", exaltRate = null;
+App.header("calc");
+App.footer();
+let snap = null;
 
 const store = {
   get() { try { return JSON.parse(localStorage.getItem("poe2calc") || "null"); } catch { return null; } },
@@ -106,22 +77,24 @@ const store = {
 
 function rowEl(kind, line = {}) {
   const r = document.createElement("div");
-  r.className = "row";
-  r.innerHTML = `<input list="items" class="item" placeholder="Item name" aria-label="Item">
-    <input class="num qty" type="number" min="0" step="any" aria-label="Quantity">
-    <input class="num fixed" type="number" min="0" step="any" placeholder="live" aria-label="Fixed price">
-    <span class="val"></span><button type="button" class="x" title="Remove" aria-label="Remove">✕</button>`;
+  r.className = "calc-row";
+  r.innerHTML = `<span class="ico"></span>
+    <input class="input item" list="items" placeholder="Item name" aria-label="Item">
+    <input class="input num qty" type="number" min="0" step="any" aria-label="Quantity">
+    <input class="input num fixed fixed-col" type="number" min="0" step="any" placeholder="live" aria-label="Fixed price in divine">
+    <span class="val"></span>
+    <button type="button" class="icon-btn" aria-label="Remove">✕</button>`;
   r.querySelector(".item").value = line.item || "";
   r.querySelector(".qty").value = line.qty ?? 1;
   if (line.price != null) r.querySelector(".fixed").value = line.price;
-  r.querySelector(".x").onclick = () => { r.remove(); calc(); };
+  r.querySelector(".icon-btn").onclick = () => { r.remove(); calc(); };
   r.addEventListener("input", calc);
   $(kind).appendChild(r);
   return r;
 }
 
 function readRows(kind) {
-  return [...$(kind).querySelectorAll(".row")].map(r => ({
+  return [...$(kind).querySelectorAll(".calc-row")].map(r => ({
     el: r, item: r.querySelector(".item").value.trim(),
     qty: parseFloat(r.querySelector(".qty").value) || 0,
     price: r.querySelector(".fixed").value === "" ? null : parseFloat(r.querySelector(".fixed").value),
@@ -131,53 +104,50 @@ function readRows(kind) {
 function priceRows(rows) {
   let total = 0; const missing = [];
   for (const l of rows) {
-    const unitPrice = l.price != null ? l.price : lookup[norm(l.item)];
-    const v = unitPrice == null ? null : unitPrice * l.qty;
+    const live = App.priceOf(l.item);
+    const unit = l.price != null ? l.price : live ? live.value : null;
+    const v = unit == null ? null : unit * l.qty;
+    const ico = l.el.querySelector(".ico");
+    const want = live ? App.canonical(l.item) : "";
+    if (ico.dataset.name !== want) { ico.innerHTML = want ? App.icon(want, "sm") : ""; ico.dataset.name = want; }
     const cell = l.el.querySelector(".val"), box = l.el.querySelector(".item");
-    if (v == null) { missing.push(l.item); cell.textContent = "no price"; cell.className = "val missing"; box.classList.add("missing"); }
-    else { total += v; cell.textContent = fmt(v); cell.className = "val"; box.classList.remove("missing"); }
+    if (v == null) { missing.push(l.item || "(unnamed)"); cell.textContent = "no price"; cell.className = "val missing"; box.classList.add("missing"); }
+    else { total += v; cell.innerHTML = price(v); cell.className = "val"; box.classList.remove("missing"); }
   }
-  return {total, missing};
+  return { total, missing };
 }
 
-function setStat(id, v, sub) {
-  $(id).textContent = fmt(v);
-  $(id).className = "v" + (id === "pph" || id === "ppm" ? (v >= 0 ? " pos" : " neg") : "");
-  $(id + "2").textContent = sub;
+function kpi(id, v, signed) {
+  $(id).innerHTML = price(v);
+  if (signed) $(id).className = "kpi-v " + (v > 0 ? "up" : v < 0 ? "down" : "");
 }
-
-function inExalts(v) { return exaltRate ? `≈ ${fmt(v / exaltRate)} exalted` : ""; }
 
 function calc() {
   const ins = readRows("inputs"), outs = readRows("outputs");
   const a = priceRows(ins), b = priceRows(outs);
   const minutes = parseFloat($("minutes").value) || 0;
   const perMap = b.total - a.total, perHour = minutes > 0 ? perMap * 60 / minutes : NaN;
-  setStat("pph", perHour, `${unit} · ${inExalts(perHour)}`);
-  setStat("ppm", perMap, `${unit} · ${inExalts(perMap)}`);
-  setStat("cost", a.total, inExalts(a.total));
-  setStat("out", b.total, inExalts(b.total));
+  kpi("pph", perHour, true); kpi("ppm", perMap, true); kpi("cost", a.total); kpi("out", b.total);
+  $("pph-s").textContent = isFinite(perHour) ? `${num(perHour, 3)} divine` : "";
+  $("ppm-s").textContent = `${num(perMap, 3)} divine over ${num(minutes, minutes % 1 ? 1 : 0)} min`;
   const missing = [...a.missing, ...b.missing];
-  $("warn").textContent = missing.length
-    ? `No live price for: ${missing.join(", ")}. Pick the name from the suggestions, or type a fixed price. Totals leave these out.` : "";
-  store.set({name: $("name").value, minutes: $("minutes").value, mechanic: $("mechanic").value,
-             inputs: ins.map(({item, qty, price}) => ({item, qty, price})),
-             outputs: outs.map(({item, qty, price}) => ({item, qty, price}))});
+  $("warn").textContent = missing.length ? `No live price for ${missing.join(", ")}. Pick a name from the suggestions or enter a fixed price; totals leave these out.` : "";
+  store.set({ name: $("name").value, minutes: $("minutes").value, mechanic: $("mechanic").value,
+              inputs: ins.map(({ item, qty, price }) => ({ item, qty, price })), outputs: outs.map(({ item, qty, price }) => ({ item, qty, price })) });
 }
 
 function load(s) {
   $("inputs").innerHTML = ""; $("outputs").innerHTML = "";
-  $("name").value = s.name || ""; $("minutes").value = s.minutes ?? s.minutes_per_map ?? 5; $("mechanic").value = s.mechanic || "";
+  $("name").value = s.name || ""; $("minutes").value = s.minutes ?? 5; $("mechanic").value = s.mechanic || "";
   (s.inputs || []).forEach(l => rowEl("inputs", l));
   (s.outputs || []).forEach(l => rowEl("outputs", l));
-  if (!$("inputs").children.length) rowEl("inputs", {item: "Waystone", qty: 1, price: 0});
+  if (!$("inputs").children.length) rowEl("inputs", { item: "Waystone", qty: 1, price: 0 });
   if (!$("outputs").children.length) rowEl("outputs", {});
   calc();
 }
 
 const slug = s => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "my-strategy";
 const q = s => /^[\w .()'-]+$/.test(s) && !/^[\d.]+$/.test(s) ? s : JSON.stringify(s);
-
 function toYaml() {
   const name = $("name").value.trim() || "My strategy";
   const line = l => `    - item: ${q(l.item)}\n      qty: ${l.qty}` + (l.price != null ? `\n      price: ${l.price}` : "");
@@ -210,16 +180,16 @@ sources: []
 `;
 }
 
-$("addIn").onclick = () => { rowEl("inputs").querySelector(".item").focus(); };
-$("addOut").onclick = () => { rowEl("outputs").querySelector(".item").focus(); };
+$("addIn").onclick = () => rowEl("inputs").querySelector(".item").focus();
+$("addOut").onclick = () => rowEl("outputs").querySelector(".item").focus();
 ["name", "minutes", "mechanic"].forEach(id => $(id).addEventListener("input", calc));
 $("reset").onclick = () => { $("start").value = ""; load({}); };
 $("start").onchange = () => {
   const s = (snap.strategies || []).find(x => x.id === $("start").value);
   if (!s) return load({});
-  load({name: s.name + " (copy)", minutes: s.minutes_per_map, mechanic: s.mechanic,
-        inputs: s.inputs.map(l => ({item: l.item, qty: l.qty, price: l.value != null && lookup[norm(l.item)] == null ? (l.qty ? l.value / l.qty : 0) : null})),
-        outputs: s.outputs.map(l => ({item: l.item, qty: l.qty}))});
+  load({ name: s.name + " (copy)", minutes: s.minutes_per_map, mechanic: s.mechanic,
+         inputs: s.inputs.map(l => ({ item: l.item, qty: l.qty, price: l.value != null && !App.priceOf(l.item) ? (l.qty ? l.value / l.qty : 0) : null })),
+         outputs: s.outputs.map(l => ({ item: l.item, qty: l.qty })) });
 };
 $("yamlBtn").onclick = () => {
   const y = toYaml();
@@ -229,25 +199,18 @@ $("yamlBtn").onclick = () => {
   if (navigator.clipboard) navigator.clipboard.writeText(y).then(() => {
     $("yamlBtn").textContent = "Copied to clipboard";
     setTimeout(() => $("yamlBtn").textContent = "Make strategy file", 2000);
-  }).catch(() => {});  // no clipboard access: the text box is still there to copy from
+  }).catch(() => {});
 };
 
-fetch("data/snapshot.json", {cache: "no-cache"})
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(d => {
-    snap = d; unit = d.primary_currency || "divine";
-    const names = Object.keys(d.prices || {}).filter(n => !d.prices[n].stale);
-    names.forEach(n => { lookup[norm(n)] = d.prices[n].value; });
-    exaltRate = lookup["exalted orb"] || null;
-    $("items").innerHTML = names.sort().map(n => `<option value="${n.replace(/"/g, "&quot;")}">`).join("");
-    (d.strategies || []).forEach(s => {
-      const o = document.createElement("option"); o.value = s.id; o.textContent = s.name; $("start").appendChild(o);
-    });
-    const age = Math.round((Date.now() / 1000 - d.generated_at) / 60);
-    $("meta").textContent = `${names.length} live prices · ${d.league || ""} · updated ${age < 60 ? age + " min" : Math.round(age / 60) + " h"} ago · values in ${unit}`;
-    load(store.get() || {});
-  })
-  .catch(e => { $("meta").textContent = "Couldn't load prices (" + e.message + ")."; load({}); });
+App.loadSnapshot().then(d => {
+  snap = d;
+  App.status(d);
+  $("banner").innerHTML = App.staleBanner(d);
+  const names = Object.keys(d.prices || {}).filter(n => !d.prices[n].stale).sort();
+  $("items").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+  (d.strategies || []).forEach(s => { const o = document.createElement("option"); o.value = s.id; o.textContent = s.name; $("start").appendChild(o); });
+  load(store.get() || {});
+}).catch(e => { $("warn").textContent = `Prices didn't load (${e.message}).`; load({}); });
 </script>
 </body>
 </html>
