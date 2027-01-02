@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas tree · PoE2 Strat Tool</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<main class="page">
+  <div id="banner"></div>
+  <div class="page-head">
+    <div>
+      <h1>Atlas tree</h1>
+      <p class="lead">The 1.0 Atlas passive trees. Pick a strategy to see the nodes its guide recommends and the shortest path to them.</p>
+    </div>
+  </div>
+  <div class="atlas-controls">
+    <div class="seg" role="group" aria-label="Tree" id="trees"></div>
+    <label class="f-inline">Strategy <select class="input" id="strat"><option value="">None</option></select></label>
+    <input class="search" id="find" type="search" placeholder="Find a node or effect" aria-label="Find a node or effect">
+  </div>
+  <div class="atlas-layout">
+    <div class="atlas-frame" id="view"><p class="note">Loading the tree…</p></div>
+    <aside class="atlas-side" id="side"></aside>
+  </div>
+  <p class="note">Tree data: <span id="src"></span>. Drag to pan, scroll or pinch to zoom, hover or tap a node for its effect.</p>
+</main>
+<footer class="foot" id="foot"></footer>
+<script src="assets/app.js"></script>
+<script src="assets/atlas.js"></script>
+<script>
+"use strict";
+const { esc } = App;
+App.header("atlas");
+App.footer();
+
+const params = new URLSearchParams(location.search);
+let tree = params.get("tree") || "core", stratId = params.get("strategy") || "", view = null, snap = null;
+const $ = id => document.getElementById(id);
+
+function pickTrees(d, s) {
+  const { ids } = Atlas.resolve(d, s.atlas_picks);
+  return [...new Set([...ids].map(id => d.nodes[id].tree))];
+}
+
+function sync() {
+  const q = new URLSearchParams();
+  if (tree !== "core") q.set("tree", tree);
+  if (stratId) q.set("strategy", stratId);
+  history.replaceState(null, "", q.toString() ? "?" + q : location.pathname);
+}
+
+function nodeLine(d, id, choices, alloc) {
+  const n = d.nodes[id];
+  return `<li data-node="${id}"><b>${esc(n.name)}</b>${choices[id] ? ` <span class="note">: ${esc(choices[id])}</span>` : ""}
+    ${n.stats.length ? `<span class="item-sub">${esc(n.stats.join(" "))}</span>` : ""}</li>`;
+}
+
+async function draw() {
+  const d = await Atlas.load();
+  $("src").textContent = `${d.source}, patch ${d.version}`;
+  $("trees").innerHTML = d.trees.map(t => `<button type="button" data-tree="${t.key}" aria-pressed="${t.key === tree}">${esc(t.label)}</button>`).join("");
+  const strategies = (snap && snap.strategies || []).filter(s => s.atlas_picks && s.atlas_picks.length);
+  const s = strategies.find(x => x.id === stratId);
+  $("strat").innerHTML = `<option value="">None</option>` + strategies.map(x => `<option value="${esc(x.id)}" ${x.id === stratId ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+  view = await Atlas.mount($("view"), { tree, picks: s ? s.atlas_picks : [], onSelect: id => focusLine(id) });
+  const t = view.tree;
+  if (s) {
+    const { ids, choices } = Atlas.resolve(d, s.atlas_picks);
+    const here = [...ids].filter(id => d.nodes[id].tree === tree);
+    const others = pickTrees(d, s).filter(k => k !== tree);
+    const path = [...view.alloc].filter(id => !ids.has(id) && d.nodes[id].kind !== "start");
+    $("side").innerHTML = here.length ? `
+      <h2>${esc(s.name)}</h2>
+      <p class="atlas-count"><b>${view.points}</b> of ${t.points} points</p>
+      <p class="note">${here.length} picks from the guide plus ${path.length} path node${path.length === 1 ? "" : "s"} to reach them.</p>
+      <h3 class="sub-h">Picks</h3><ul class="node-list">${here.map(id => nodeLine(d, id, choices)).join("")}</ul>
+      ${path.length ? `<h3 class="sub-h">Path nodes</h3><ul class="node-list path">${path.map(id => nodeLine(d, id, {})).join("")}</ul>` : ""}
+      <p><a href="strategy.html?id=${encodeURIComponent(s.id)}">How to run ${esc(s.name)}</a></p>`
+      : `<h2>${esc(s.name)}</h2><p class="note">No picks in the ${esc(t.label)} tree. Its picks are in: ${others.map(k => `<button type="button" class="btn ghost" data-go="${k}">${esc(d.trees.find(x => x.key === k).label)}</button>`).join(", ")}.</p>`;
+  } else {
+    const notables = Object.entries(d.nodes).filter(([, n]) => n.tree === tree && n.kind !== "small" && n.kind !== "start");
+    $("side").innerHTML = `<h2>${esc(t.label)}</h2><p class="atlas-count"><b>${t.points}</b> points to fill</p>
+      <p class="note">${notables.length} notables and choose-one nodes. Pick a strategy above to highlight its setup.</p>
+      <ul class="node-list">${notables.map(([id]) => nodeLine(d, id, {})).join("")}</ul>`;
+  }
+  sync();
+  runFind();
+}
+
+function focusLine(id) {
+  const li = document.querySelector(`.node-list li[data-node="${id}"]`);
+  document.querySelectorAll(".node-list li.on").forEach(x => x.classList.remove("on"));
+  if (li) { li.classList.add("on"); li.scrollIntoView({ block: "nearest" }); }
+}
+
+function runFind() {
+  if (!view) return;
+  const q = $("find").value.trim().toLowerCase();
+  const d = view.data;
+  const hits = q.length < 2 ? [] : Object.entries(d.nodes).filter(([, n]) => n.tree === tree &&
+    (n.name.toLowerCase().includes(q) || n.stats.some(s => s.toLowerCase().includes(q)) || (n.choices || []).some(c => c.toLowerCase().includes(q)))).map(([id]) => id);
+  view.highlight(hits);
+}
+
+$("trees").addEventListener("click", e => { const b = e.target.closest("[data-tree]"); if (b) { tree = b.dataset.tree; draw(); } });
+$("side").addEventListener("click", e => {
+  const g = e.target.closest("[data-go]"); if (g) { tree = g.dataset.go; draw(); return; }
+  const li = e.target.closest("[data-node]"); if (li) { view.highlight([li.dataset.node]); focusLine(li.dataset.node); }
+});
+$("strat").addEventListener("change", async () => {
+  stratId = $("strat").value;
+  const s = (snap.strategies || []).find(x => x.id === stratId);
+  if (s) { const d = await Atlas.load(); const ts = pickTrees(d, s); if (ts.length && !ts.includes(tree)) tree = ts[0]; }
+  draw();
+});
+$("find").addEventListener("input", runFind);
+
+App.loadSnapshot().then(d => { snap = d; App.status(d); $("banner").innerHTML = App.staleBanner(d); })
+  .catch(() => { snap = { strategies: [] }; })
+  .then(async () => {
+    if (stratId && !params.get("tree")) {
+      const s = (snap.strategies || []).find(x => x.id === stratId);
+      if (s) { const ts = pickTrees(await Atlas.load(), s); if (ts.length) tree = ts[0]; }
+    }
+    return draw();
+  })
+  .catch(e => { $("view").innerHTML = `<p class="note">The Atlas tree didn't load (${esc(e.message)}).</p>`; });
+</script>
+</body>
+</html>

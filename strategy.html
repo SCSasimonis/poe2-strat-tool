@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy · PoE2 Strat Tool</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<main class="page">
+  <div id="banner"></div>
+  <a class="back" href="./">All strategies</a>
+  <div id="strategy"><p class="note">Loading…</p></div>
+</main>
+<footer class="foot" id="foot"></footer>
+<script src="assets/app.js"></script>
+<script src="assets/atlas.js"></script>
+<script>
+"use strict";
+const { esc, num, price, change, icon, itemButton } = App;
+App.header("strategies");
+App.footer();
+
+const SHORT = { thin: "Too few prices", early: "Too early", partial: "Partial" };
+const SIG = { rising: "Rising", crowding: "Crowding", cooling: "Cooling", squeeze: "Cost squeeze",
+              steady: "Steady", partial: "Partial data", thin: "Not enough prices", early: "Too early to tell" };
+const WINS = [["1d", "1 day"], ["7d", "7 days"], ["14d", "14 days"]];
+const REPO = "https://github.com/SCSasimonis/poe2-strat-tool/blob/main/strategies/";
+const id = new URLSearchParams(location.search).get("id");
+let S = null;
+
+// ---------- small builders ----------
+const list = (items, ordered = false) => items && items.length
+  ? `<${ordered ? "ol" : "ul"} class="${ordered ? "steps" : "plain-list"}">${items.map(t => `<li>${esc(t)}</li>`).join("")}</${ordered ? "ol" : "ul"}>` : "";
+const section = (title, body, id = "") => body ? `<section class="s-sec"${id ? ` id="${id}"` : ""}><h2>${title}</h2>${body}</section>` : "";
+const nameOf = n => { const p = App.priceOf(n); return p ? `<button type="button" class="item-name ${App.isUnique(p) ? "unique" : ""}" data-item="${esc(n)}">${esc(n)}</button>` : `<span>${esc(n)}</span>`; };
+
+function signals(s) {
+  return `<table class="data sig-table"><thead><tr><th></th>${WINS.map(([, l]) => `<th class="num">${l}</th>`).join("")}</tr></thead><tbody>
+    <tr><td>Signal</td>${WINS.map(([w]) => `<td class="num"><span class="sig ${esc(s.windows[w].signal)}">${SHORT[s.windows[w].signal] || SIG[s.windows[w].signal]}</span></td>`).join("")}</tr>
+    <tr><td>Momentum</td>${WINS.map(([w]) => `<td class="num">${change(s.windows[w].momentum)}</td>`).join("")}</tr>
+    <tr><td>Drops</td>${WINS.map(([w]) => `<td class="num">${change(s.windows[w].drops)}</td>`).join("")}</tr>
+    <tr><td>Costs</td>${WINS.map(([w]) => `<td class="num">${change(s.windows[w].costs, true)}</td>`).join("")}</tr>
+    <tr><td>Whole market</td>${WINS.map(([w]) => `<td class="num note">${change(s.windows[w].market)}</td>`).join("")}</tr>
+  </tbody></table>
+  <p class="note">Drops, costs and momentum are measured against the whole market.</p>`;
+}
+
+// ---------- cost table (editable quantities, kept per strategy in this browser) ----------
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem("mats:" + id) || "{}"); } catch (e) { return {}; } },
+  set(v) { try { localStorage.setItem("mats:" + id, JSON.stringify(v)); } catch (e) {} },
+};
+
+function costTable(s) {
+  const unit = s.run_unit || "map";
+  const saved = store.get();
+  const rows = s.materials.map((m, i) => {
+    const qty = saved["q" + i] ?? m.qty;
+    const on = saved["o" + i] ?? !m.optional;
+    const life = m.uses > 1 ? `<span class="item-sub">lasts ${num(m.uses, 0)} ${unit}s</span>` : "";
+    return `<tr data-i="${i}" class="${on ? "" : "off"}">
+      <td><div class="item-cell">${icon(m.item, "sm")}<div>${m.priced ? nameOf(m.item) : `<span>${esc(m.item)}</span>`}
+        <span class="item-sub">${esc(m.note)}</span></div></div></td>
+      <td class="num"><input class="qty-in" type="number" min="0" step="any" value="${qty}" aria-label="Quantity of ${esc(m.item)}">${life}</td>
+      <td class="num">${m.unit == null ? `<span class="note">${m.priced ? "no price" : "not traded"}</span>` : price(m.unit)}</td>
+      <td class="num cost-cell"></td>
+      <td class="num hide-sm">${m.change ? change(m.change["7d"], true) : `<span class="note">–</span>`}</td>
+      <td class="num">${m.optional || saved["o" + i] === false ? `<label class="opt"><input type="checkbox" ${on ? "checked" : ""} aria-label="Include ${esc(m.item)}"> include</label>` : ""}</td></tr>`;
+  }).join("");
+  return `<div class="table-wrap"><table class="data cost-table">
+    <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Per ${esc(unit)}</th><th class="num hide-sm">7 days</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="3"><b>Cost per ${esc(unit)}</b></td><td class="num" id="cost-total"></td><td class="hide-sm"></td><td class="num"><button type="button" class="btn ghost" id="cost-reset">Reset</button></td></tr></tfoot>
+  </table></div>
+  <p class="note" id="cost-note">Edit a quantity to match your own setup; it's remembered in this browser. Items that aren't traded on poe.ninja count as free.</p>`;
+}
+
+function recalc() {
+  const saved = {};
+  let total = 0;
+  document.querySelectorAll(".cost-table tbody tr").forEach(tr => {
+    const i = +tr.dataset.i, m = S.materials[i];
+    const q = parseFloat(tr.querySelector(".qty-in").value) || 0;
+    const box = tr.querySelector(".opt input");
+    const on = box ? box.checked : true;
+    tr.classList.toggle("off", !on);
+    if (q !== m.qty) saved["q" + i] = q;
+    if (box && on !== !m.optional) saved["o" + i] = on;
+    const cost = m.unit == null ? null : m.unit * q / m.uses;
+    tr.querySelector(".cost-cell").innerHTML = cost == null ? `<span class="note">–</span>` : price(cost);
+    if (on && cost != null) total += cost;
+  });
+  document.getElementById("cost-total").innerHTML = `<b>${price(total)}</b>`;
+  store.set(saved);
+}
+
+// ---------- drops ----------
+function dropsTable(s) {
+  const rows = s.drops.flatMap(r => {
+    const head = `<tr class="grp"><td>${r.items.length === 1 ? `<div class="item-cell">${icon(r.items[0].name, "sm")}${nameOf(r.items[0].name)}</div>` : `<b>${esc(r.label)}</b>`}</td>
+      <td class="num">${num(r.weight * 100, 0)}%</td><td class="num">${r.items.length === 1 ? price(r.items[0].value) : ""}</td>
+      ${WINS.map(([w]) => `<td class="num">${change(r.change[w])}</td>`).join("")}</tr>`;
+    if (r.items.length === 1) return [head];
+    return [head, ...r.items.map(it => `<tr class="sub"><td><div class="item-cell">${icon(it.name, "sm")}${nameOf(it.name)}</div></td><td></td>
+      <td class="num">${price(it.value)}</td>${WINS.map(([w]) => `<td class="num">${change(it.change[w])}</td>`).join("")}</tr>`)];
+  }).join("");
+  const chase = s.lottery.length ? `<h3 class="sub-h">Chase drops, not scored</h3>
+    <ul class="chase">${s.lottery.map(l => `<li>${itemButton(l.name)}<span class="num">${price(l.value)}</span><span class="num">${change(l.change["7d"])}</span></li>`).join("")}</ul>` : "";
+  return `<div class="table-wrap"><table class="data drops-table"><thead><tr><th>Drop</th><th class="num">Share</th><th class="num">Price</th>${WINS.map(([, l]) => `<th class="num">${l}</th>`).join("")}</tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <p class="note">Share is each drop's rough part of the strategy's value. Changes are against the whole market.${s.coverage_note ? " " + esc(s.coverage_note) : ""}</p>${chase}`;
+}
+
+// ---------- trend chart: drops, costs and the whole market, daily index ----------
+function trendChart(s, market, gen) {
+  const series = [
+    { key: "Drops", data: s.daily.drops, cls: "l-drops" },
+    { key: "Costs", data: s.inputs.length ? s.daily.costs : [], cls: "l-costs" },
+    { key: "Whole market", data: market || [], cls: "l-market" },
+  ].map(x => ({ ...x, pts: (x.data || []).map((v, i, a) => [gen - (a.length - 1 - i) * 86400, v]).filter(p => p[1] != null) }))
+   .filter(x => x.pts.length >= 2);
+  if (!series.length) return `<p class="note">Not enough price history yet.</p>`;
+  const W = 640, H = 220, L = 40, R = 140, T = 10, B = 24;
+  const xs = series.flatMap(x => x.pts.map(p => p[0])), ys = series.flatMap(x => x.pts.map(p => p[1])).concat([100]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  let lo = Math.min(...ys), hi = Math.max(...ys); const pad = (hi - lo) * 0.1 || 5; lo -= pad; hi += pad;
+  const X = t => L + (x1 === x0 ? 0.5 : (t - x0) / (x1 - x0)) * (W - L - R);
+  const Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const day = t => new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  // end labels, nudged apart so they never overlap
+  const ends = series.map(x => ({ x, y: Y(x.pts[x.pts.length - 1][1]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Daily value index of drops, costs and the whole market">
+    ${[...new Set([lo + pad, 100, hi - pad].map(v => Math.round(v)))].filter((v, i, a) => !a.some((u, j) => j < i && Math.abs(Y(u) - Y(v)) < 14)).map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line-soft)"/>
+      <text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--faint)">${num(v, 0)}</text>`).join("")}
+    <text x="${L}" y="${H - 6}" font-size="11" fill="var(--faint)">${day(x0)}</text>
+    <text x="${W - R}" y="${H - 6}" font-size="11" fill="var(--faint)" text-anchor="end">${day(x1)}</text>
+    ${series.map(x => `<path class="${x.cls}" d="${x.pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("")}" fill="none" stroke-width="2" stroke-linejoin="round"/>
+      ${x.pts.map(p => `<circle class="${x.cls}-dot" cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="4" fill="var(--surface)" stroke-width="2"><title>${x.key}, ${day(p[0])}: ${num(p[1], 1)}</title></circle>`).join("")}`).join("")}
+    ${ends.map(e => `<text x="${W - R + 8}" y="${(e.y + 4).toFixed(1)}" font-size="12" fill="var(--muted)">${e.x.key} ${num(e.x.pts[e.x.pts.length - 1][1], 0)}</text>`).join("")}
+  </svg>
+  <p class="note">Value index in divine, 100 on the first day of the league; daily figures from poe.ninja. Hover a point for its value.</p>`;
+}
+
+// ---------- Atlas tree: one view per tree the picks touch ----------
+async function atlasEmbed(s) {
+  const box = document.getElementById("atlas-embed");
+  try {
+    const d = await Atlas.load();
+    const { ids, missing } = Atlas.resolve(d, s.atlas_picks);
+    const trees = d.trees.filter(t => [...ids].some(id => d.nodes[id].tree === t.key));
+    if (!trees.length) { box.remove(); return; }
+    let cur = trees[0].key;
+    const render = async () => {
+      box.innerHTML = `<div class="atlas-embed-head">
+          ${trees.length > 1 ? `<div class="seg" role="group" aria-label="Tree">${trees.map(t => `<button type="button" data-t="${t.key}" aria-pressed="${t.key === cur}">${esc(t.label)}</button>`).join("")}</div>` : `<h3 class="sub-h">${esc(trees[0].label)} Atlas tree</h3>`}
+          <span class="note" id="atlas-pts"></span>
+          <a href="atlas.html?tree=${cur}&strategy=${encodeURIComponent(s.id)}">Open on the Atlas page</a></div>
+        <div class="atlas-frame small" id="atlas-view"></div>
+        ${missing.length ? `<p class="note">Not found in the ${esc(d.version)} tree: ${missing.map(esc).join(", ")}.</p>` : ""}`;
+      const v = await Atlas.mount(document.getElementById("atlas-view"), { tree: cur, picks: s.atlas_picks, compact: true });
+      const here = [...ids].filter(id => d.nodes[id].tree === cur).length;
+      document.getElementById("atlas-pts").textContent = `${here} picks from the guide, ${v.points} of ${v.total} points with the path to them. Highlighted nodes are allocated.`;
+      box.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { cur = b.dataset.t; render(); });
+    };
+    await render();
+  } catch (e) {
+    box.innerHTML = `<p class="note">The Atlas tree didn't load.</p>`;
+  }
+}
+
+// ---------- page ----------
+function setupBlock(s) {
+  const st = s.setup || {};
+  const rows = [
+    ["Atlas tree", st.atlas && st.atlas.length ? `<ul class="cols">${st.atlas.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""],
+    ["", st.atlas_notes ? `<p>${esc(st.atlas_notes)}</p>` : ""],
+    ["Atlas master", st.atlas_master ? esc(st.atlas_master) : ""],
+    ["Tablets", st.tablets ? esc(st.tablets) : ""],
+    ["Waystones", st.waystones ? esc(st.waystones) : ""],
+    ["Also", st.other ? esc(st.other) : ""],
+    ["Build", esc(s.build_needs)],
+    ["Investment", esc(s.investment)],
+  ].filter(r => r[1]);
+  return rows.length ? `<dl class="setup">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>` : "";
+}
+
+function render(d, s) {
+  S = s;
+  document.title = `${s.name} · PoE2 Strat Tool`;
+  const w = s.windows["7d"];
+  const unit = s.run_unit || "map";
+  const top = s.drops[0] && s.drops[0].items[0];
+  const pickSkip = (s.pick_up.length || s.skip.length) ? `<div class="two-col tight">
+      ${s.pick_up.length ? `<div><h3 class="sub-h">Pick up</h3>${list(s.pick_up)}</div>` : ""}
+      ${s.skip.length ? `<div><h3 class="sub-h">Skip</h3>${list(s.skip)}</div>` : ""}</div>` : "";
+  document.getElementById("strategy").innerHTML = `
+    <div class="s-head">
+      ${top ? icon(top.name) : ""}
+      <div>
+        <h1>${esc(s.name)}</h1>
+        <p class="lead">${esc(s.summary)}</p>
+        <p class="note">Tier ${esc(s.tier)} on the 1.0 launch tier list. Now: <span class="sig ${esc(w.signal)}">${SIG[w.signal]}</span> over 7 days.
+          Cost per ${esc(unit)} at today's prices: <b id="head-cost">${price(s.cost_per_map)}</b>.</p>
+      </div>
+    </div>
+    <nav class="s-toc" aria-label="On this page">
+      <a href="#run">How to run it</a><a href="#setup">${s.atlas_picks && s.atlas_picks.length ? "Atlas tree and setup" : "Setup"}</a><a href="#costs">Costs</a><a href="#drops">Drops</a><a href="#trend">Price trend</a>
+    </nav>
+    <div class="s-grid">
+      <div class="s-main">
+        ${section("How to run it", list(s.how_to_run, true) + pickSkip, "run")}
+        ${section("Setup", (s.atlas_picks && s.atlas_picks.length ? `<div id="atlas-embed"></div>` : "") + setupBlock(s), "setup")}
+        ${section(`What it costs per ${esc(unit)}`, s.materials.length ? costTable(s) : `<p class="note">No materials listed.</p>`, "costs")}
+        ${section("What it drops", dropsTable(s), "drops")}
+        ${section("Price trend", trendChart(s, (d.market || {}).daily, d.generated_at), "trend")}
+        ${section("Common mistakes", list(s.mistakes))}
+        ${section("Expected returns", s.returns ? `<p class="prose">${esc(s.returns)}</p>` : "")}
+      </div>
+      <aside class="s-side">
+        <section class="s-sec"><h2>Signal</h2>${signals(s)}</section>
+        ${s.backers.length ? `<section class="s-sec"><h2>Recommended by</h2><ul class="plain-list">${s.backers.map(b => `<li>${esc(b.name)}${b.rating ? `<span class="item-sub">${esc(b.rating)}</span>` : ""}</li>`).join("")}</ul></section>` : ""}
+        ${s.guides.length ? `<section class="s-sec"><h2>Guides</h2><ul class="plain-list">${s.guides.map(g => `<li><a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.site)}: ${esc(g.title)}</a>${g.updated ? `<span class="item-sub">Updated ${esc(g.updated)}</span>` : ""}</li>`).join("")}</ul>
+          <p class="note">The run sheet on this page is summarised from these guides.</p></section>` : ""}
+        <section class="s-sec"><h2>About the numbers</h2>
+          <p class="note">Basket priced: ${num(w.priced * 100, 0)}%. Cost share: ${num(s.cost_share * 100, 0)}%. Confidence: ${esc(w.confidence)}.
+          ${w.source === "history" ? "Past prices from our own hourly history." : "Past prices from poe.ninja's daily figures until our hourly history covers the window."}
+          ${w.days && w.days < 6.5 ? ` The 7-day comparison only reaches back ${num(w.days, 0)} days, to league launch.` : ""}</p>
+          <p class="note"><a href="${REPO}${esc(s.file)}" target="_blank" rel="noopener">Edit this strategy on GitHub</a></p></section>
+      </aside>
+    </div>`;
+  if (s.atlas_picks && s.atlas_picks.length) atlasEmbed(s);
+  if (s.materials.length) {
+    recalc();
+    document.querySelector(".cost-table tbody").addEventListener("input", () => { recalc(); document.getElementById("head-cost").innerHTML = document.getElementById("cost-total").innerHTML; });
+    document.getElementById("cost-reset").onclick = () => { store.set({}); render(d, s); };
+    document.getElementById("head-cost").innerHTML = document.getElementById("cost-total").innerHTML;
+  }
+}
+
+App.loadSnapshot().then(d => {
+  App.status(d);
+  document.getElementById("banner").innerHTML = App.staleBanner(d);
+  const s = (d.strategies || []).find(x => x.id === id);
+  if (!s) {
+    document.getElementById("strategy").innerHTML = `<h1>Strategy not found</h1><p class="lead">There's no strategy called “${esc(id || "")}”. <a href="./">Back to all strategies</a>.</p>`;
+    return;
+  }
+  if (!s.how_to_run) {
+    document.getElementById("strategy").innerHTML = `<h1>${esc(s.name)}</h1><p class="lead">The full page appears after the next hourly update.</p>`;
+    return;
+  }
+  render(d, s);
+}).catch(e => {
+  document.getElementById("strategy").innerHTML = `<p class="note">Prices didn't load (${esc(e.message)}).</p>`;
+});
+</script>
+</body>
+</html>

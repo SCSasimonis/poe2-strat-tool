@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trends · PoE2 Strat Tool</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<main class="page">
+  <div id="banner"></div>
+  <div class="page-head">
+    <div>
+      <h1>Trends</h1>
+      <p class="lead">A value index for each mechanic's loot, weighted by how much of each item trades. 100 is the first day we have, in divine.</p>
+      <p class="note" id="market-line"></p>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data" id="mech">
+      <thead><tr>
+        <th>Mechanic</th><th class="num hide-sm">Index</th>
+        <th class="num">1 day</th><th class="num">7 days</th><th class="num hide-sm">14 days</th><th class="num hide-md">Items</th>
+      </tr></thead>
+      <tbody><tr><td colspan="6" class="note">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <p class="note">Click a mechanic for its chart and the items driving the move. No single item counts for more than 20% of an index.
+    Divine Orb is left out of Currency because prices are measured in it.</p>
+</main>
+<footer class="foot" id="foot"></footer>
+<script src="assets/app.js"></script>
+<script>
+"use strict";
+const { esc, num, price, change, itemButton } = App;
+App.header("trends");
+App.footer();
+
+function points(m, gen) {
+  if (m.hourly && m.hourly.length >= 24) return { pts: m.hourly, note: "Hourly, from our own price history." };
+  const pts = m.daily.map((v, i) => [gen - (m.daily.length - 1 - i) * 86400, v]).filter(p => p[1] != null);
+  return { pts, note: "Daily, from poe.ninja's figures since league launch. Switches to hourly once a day of our own history has built up." };
+}
+
+function indexSpark(m) {
+  const vals = m.daily.filter(v => v != null);
+  if (vals.length < 2) return "";
+  return App.spark({ data: vals.map(v => v - 100) }, 96, 26);
+}
+
+function render(t) {
+  const mk = t.market || {};
+  if (mk["7d"] != null) document.getElementById("market-line").textContent =
+    `For comparison, the whole market moved ${mk["1d"] > 0 ? "+" : ""}${num(mk["1d"], 1)}% over the last day and ${mk["7d"] > 0 ? "+" : ""}${num(mk["7d"], 1)}% over 7 days in divine. A mechanic above that is gaining on the market.`;
+  const tb = document.querySelector("#mech tbody");
+  const ms = t.mechanics || [];
+  if (!ms.length) { tb.innerHTML = `<tr><td colspan="6" class="note">The trend indexes appear after the next hourly update.</td></tr>`; return; }
+  tb.innerHTML = ms.map((m, i) => `<tr class="clickable" data-row="${i}" aria-expanded="false" tabindex="0">
+      <td><span class="strat-name">${esc(m.label)}</span></td>
+      <td class="num hide-sm">${indexSpark(m)}</td>
+      <td class="num">${change(m.changes["1d"].pct)}</td>
+      <td class="num">${change(m.changes["7d"].pct)}</td>
+      <td class="num hide-sm">${change(m.changes["14d"].pct)}</td>
+      <td class="num hide-md">${num(m.items, 0)}</td></tr>
+    <tr class="detail-row" id="detail-${i}" hidden><td colspan="6">
+      <div class="detail-grid">
+        <div><h3>Index</h3><div class="chart-box"><div id="chart-${i}"></div></div><p class="note" id="chart-note-${i}"></p></div>
+        <div><h3>Driving the 7-day move</h3>
+          <ul class="mover-list drivers">${m.drivers.map(d => `<li>${itemButton(d.name, `${num(d.weight * 100, 0)}% of index`)}<span class="num">${price(d.value)}</span><span class="num">${change(d.change)}</span></li>`).join("") || `<li class="note">No price history yet.</li>`}</ul>
+        </div>
+      </div></td></tr>`).join("");
+  tb.querySelectorAll("tr[data-row]").forEach(tr => {
+    const toggle = e => {
+      if (e.target.closest("[data-item]")) return;
+      const i = tr.dataset.row, det = document.getElementById("detail-" + i);
+      det.hidden = !det.hidden; tr.setAttribute("aria-expanded", String(!det.hidden));
+      if (!det.hidden) {
+        const { pts, note } = points(ms[i], t.generated_at);
+        App.lineChart(document.getElementById("chart-" + i), pts, "", 1);
+        document.getElementById("chart-note-" + i).textContent = note;
+      }
+    };
+    tr.addEventListener("click", toggle);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
+  });
+}
+
+App.loadSnapshot().then(d => {
+  App.status(d);
+  document.getElementById("banner").innerHTML = App.staleBanner(d);
+  return fetch("data/trends.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {});
+}).then(render).catch(e => {
+  document.querySelector("#mech tbody").innerHTML = `<tr><td colspan="6" class="note">Trends didn't load (${esc(e.message)}).</td></tr>`;
+});
+</script>
+</body>
+</html>

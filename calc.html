@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator · PoE2 Strat Tool</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<main class="page">
+  <div id="banner"></div>
+  <div class="page-head">
+    <div>
+      <h1>Calculator</h1>
+      <p class="lead">Check a strategy's maths before you commit: enter what one map costs and drops on average. Totals use current prices.</p>
+    </div>
+  </div>
+
+  <div class="form-grid">
+    <div><label class="f" for="name">Strategy name</label><input class="input" id="name" placeholder="Breach and delirium juicing"></div>
+    <div><label class="f" for="minutes">Minutes per map</label><input class="input num" id="minutes" type="number" min="0.5" step="0.5" value="5"></div>
+    <div><label class="f" for="mechanic">Mechanic</label><input class="input" id="mechanic" placeholder="breach"></div>
+    <div><label class="f" for="start">Start from</label><select class="input" id="start"><option value="">Blank</option></select></div>
+  </div>
+
+  <div class="summary" aria-live="polite">
+    <div><div class="sum-k">Profit per hour</div><div class="sum-v" id="pph">–</div><div class="sum-s" id="pph-s"></div></div>
+    <div><div class="sum-k">Profit per map</div><div class="sum-v" id="ppm">–</div><div class="sum-s" id="ppm-s"></div></div>
+    <div><div class="sum-k">Cost per map</div><div class="sum-v" id="cost">–</div></div>
+    <div><div class="sum-k">Drops per map</div><div class="sum-v" id="out">–</div></div>
+  </div>
+  <p class="warn-text" id="warn" role="status"></p>
+
+  <div class="two-col">
+    <section aria-labelledby="in-h">
+      <h2 id="in-h">Costs per map</h2>
+      <div class="calc-row calc-head" aria-hidden="true"><span></span><span>Item</span><span>Qty</span><span class="fixed-col">Fixed price</span><span style="text-align:right">Value</span><span></span></div>
+      <div id="inputs"></div>
+      <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="addIn">+ Add cost</button></div>
+      <p class="hint">Waystones and tablets you drop yourself: set a fixed price of 0.</p>
+    </section>
+    <section aria-labelledby="out-h">
+      <h2 id="out-h">Drops per map</h2>
+      <div class="calc-row calc-head" aria-hidden="true"><span></span><span>Item</span><span>Qty</span><span class="fixed-col">Fixed price</span><span style="text-align:right">Value</span><span></span></div>
+      <div id="outputs"></div>
+      <div class="actions" style="margin-top:12px"><button class="btn ghost" type="button" id="addOut">+ Add drop</button></div>
+      <p class="hint">Use decimals for rare drops: 0.05 means one in 20 maps.</p>
+    </section>
+  </div>
+
+  <div class="actions">
+    <button class="btn primary" type="button" id="yamlBtn">Make strategy file</button>
+    <button class="btn" type="button" id="reset">Clear</button>
+  </div>
+  <textarea class="yaml" id="yaml" hidden readonly aria-label="Strategy file"></textarea>
+  <p class="hint" id="yamlHint" hidden>To add it to the strategy board: on GitHub open the <code>strategies</code> folder, choose <b>Add file → Create new file</b>,
+    name it <code id="fileName"></code>, paste this in and <b>Commit changes</b>. It appears after the next hourly update.</p>
+  <datalist id="items"></datalist>
+</main>
+<footer class="foot" id="foot"></footer>
+<script src="assets/app.js"></script>
+<script>
+"use strict";
+const { esc, norm, num, price } = App;
+const $ = id => document.getElementById(id);
+App.header("calc");
+App.footer();
+let snap = null;
+
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem("poe2calc") || "null"); } catch { return null; } },
+  set(v) { try { localStorage.setItem("poe2calc", JSON.stringify(v)); } catch {} },
+};
+
+function rowEl(kind, line = {}) {
+  const r = document.createElement("div");
+  r.className = "calc-row";
+  r.innerHTML = `<span class="ico"></span>
+    <input class="input item" list="items" placeholder="Item name" aria-label="Item">
+    <input class="input num qty" type="number" min="0" step="any" aria-label="Quantity">
+    <input class="input num fixed fixed-col" type="number" min="0" step="any" placeholder="live" aria-label="Fixed price in divine">
+    <span class="val"></span>
+    <button type="button" class="icon-btn" aria-label="Remove">✕</button>`;
+  r.querySelector(".item").value = line.item || "";
+  r.querySelector(".qty").value = line.qty ?? 1;
+  if (line.price != null) r.querySelector(".fixed").value = line.price;
+  r.querySelector(".icon-btn").onclick = () => { r.remove(); calc(); };
+  r.addEventListener("input", calc);
+  $(kind).appendChild(r);
+  return r;
+}
+
+function readRows(kind) {
+  return [...$(kind).querySelectorAll(".calc-row")].map(r => ({
+    el: r, item: r.querySelector(".item").value.trim(),
+    qty: parseFloat(r.querySelector(".qty").value) || 0,
+    price: r.querySelector(".fixed").value === "" ? null : parseFloat(r.querySelector(".fixed").value),
+  })).filter(l => l.item || l.price != null);
+}
+
+function priceRows(rows) {
+  let total = 0; const missing = [];
+  for (const l of rows) {
+    const live = App.priceOf(l.item);
+    const unit = l.price != null ? l.price : live ? live.value : null;
+    const v = unit == null ? null : unit * l.qty;
+    const ico = l.el.querySelector(".ico");
+    const want = live ? App.canonical(l.item) : "";
+    if (ico.dataset.name !== want) { ico.innerHTML = want ? App.icon(want, "sm") : ""; ico.dataset.name = want; }
+    const cell = l.el.querySelector(".val"), box = l.el.querySelector(".item");
+    if (v == null) { missing.push(l.item || "(unnamed)"); cell.textContent = "no price"; cell.className = "val missing"; box.classList.add("missing"); }
+    else { total += v; cell.innerHTML = price(v); cell.className = "val"; box.classList.remove("missing"); }
+  }
+  return { total, missing };
+}
+
+function kpi(id, v, signed) {
+  $(id).innerHTML = price(v);
+  if (signed) $(id).className = "sum-v " + (v > 0 ? "up" : v < 0 ? "down" : "");
+}
+
+function calc() {
+  const ins = readRows("inputs"), outs = readRows("outputs");
+  const a = priceRows(ins), b = priceRows(outs);
+  const minutes = parseFloat($("minutes").value) || 0;
+  const perMap = b.total - a.total, perHour = minutes > 0 ? perMap * 60 / minutes : NaN;
+  kpi("pph", perHour, true); kpi("ppm", perMap, true); kpi("cost", a.total); kpi("out", b.total);
+  $("pph-s").textContent = isFinite(perHour) ? `${num(perHour, 3)} divine` : "";
+  $("ppm-s").textContent = `${num(perMap, 3)} divine over ${num(minutes, minutes % 1 ? 1 : 0)} min`;
+  const missing = [...a.missing, ...b.missing];
+  $("warn").textContent = missing.length ? `No live price for ${missing.join(", ")}. Pick a name from the suggestions or enter a fixed price; totals leave these out.` : "";
+  store.set({ name: $("name").value, minutes: $("minutes").value, mechanic: $("mechanic").value,
+              inputs: ins.map(({ item, qty, price }) => ({ item, qty, price })), outputs: outs.map(({ item, qty, price }) => ({ item, qty, price })) });
+}
+
+function load(s) {
+  $("inputs").innerHTML = ""; $("outputs").innerHTML = "";
+  $("name").value = s.name || ""; $("minutes").value = s.minutes ?? 5; $("mechanic").value = s.mechanic || "";
+  (s.inputs || []).forEach(l => rowEl("inputs", l));
+  (s.outputs || []).forEach(l => rowEl("outputs", l));
+  if (!$("inputs").children.length) rowEl("inputs", { item: "Waystone", qty: 1, price: 0 });
+  if (!$("outputs").children.length) rowEl("outputs", {});
+  calc();
+}
+
+const slug = s => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "my-strategy";
+const q = s => /^[\w .()'-]+$/.test(s) && !/^[\d.]+$/.test(s) ? s : JSON.stringify(s);
+// Exports the v2 catalog format: each line's weight is its share of the map's value.
+function toYaml() {
+  const name = $("name").value.trim() || "My strategy";
+  const weighted = rows => {
+    const vals = rows.map(l => {
+      const live = App.priceOf(l.item);
+      const unit = l.price != null ? l.price : live ? live.value : 0;
+      return { item: App.canonical(l.item) || l.item, v: l.qty * (unit || 0) };
+    }).filter(l => l.item);
+    const tot = vals.reduce((t, l) => t + l.v, 0);
+    return vals.map(l => ({ item: l.item, weight: tot > 0 ? Math.max(0.01, +(l.v / tot).toFixed(2)) : +(1 / vals.length).toFixed(2) }));
+  };
+  const outs = weighted(readRows("outputs")), ins = weighted(readRows("inputs")).filter(l => App.priceOf(l.item));
+  const tIn = priceRows(readRows("inputs")).total, tOut = priceRows(readRows("outputs")).total;
+  const k = tOut > 0 ? Math.min(1, Math.max(0, tIn / tOut)) : 0.2;
+  const line = l => `  - item: ${q(l.item)}\n    weight: ${l.weight}`;
+  return `id: ${slug(name)}
+name: ${q(name)}
+mechanic: ${q(($("mechanic").value.trim() || "general").toLowerCase())}
+tier: unrated
+summary: ""
+cost_share: ${k.toFixed(2)}
+
+drops:
+${outs.length ? outs.map(line).join("\n") : "  []"}
+
+inputs:
+${ins.length ? ins.map(line).join("\n") : "  []"}
+
+lottery: []
+
+popularity:
+  backers: []
+  youtube_query: ""
+
+guides: []
+`;
+}
+
+$("addIn").onclick = () => rowEl("inputs").querySelector(".item").focus();
+$("addOut").onclick = () => rowEl("outputs").querySelector(".item").focus();
+["name", "minutes", "mechanic"].forEach(id => $(id).addEventListener("input", calc));
+$("reset").onclick = () => { $("start").value = ""; load({}); };
+$("start").onchange = () => {
+  const s = (snap.strategies || []).find(x => x.id === $("start").value);
+  if (!s) return load({});
+  // The catalog stores value shares, not quantities: start every line at 1 and edit to your own drops.
+  const first = rows => rows.map(r => ({ item: r.items[0].name, qty: 1 }));
+  load({ name: s.name + " (my numbers)", minutes: 5, mechanic: s.mechanic,
+         inputs: first(s.inputs || []), outputs: first(s.drops || []) });
+};
+$("yamlBtn").onclick = () => {
+  const y = toYaml();
+  $("yaml").value = y; $("yaml").hidden = false; $("yamlHint").hidden = false;
+  $("fileName").textContent = slug($("name").value || "my-strategy") + ".yaml";
+  $("yaml").select();
+  if (navigator.clipboard) navigator.clipboard.writeText(y).then(() => {
+    $("yamlBtn").textContent = "Copied to clipboard";
+    setTimeout(() => $("yamlBtn").textContent = "Make strategy file", 2000);
+  }).catch(() => {});
+};
+
+App.loadSnapshot().then(d => {
+  snap = d;
+  App.status(d);
+  $("banner").innerHTML = App.staleBanner(d);
+  const names = Object.keys(d.prices || {}).filter(n => !d.prices[n].stale).sort();
+  $("items").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+  (d.strategies || []).forEach(s => { const o = document.createElement("option"); o.value = s.id; o.textContent = s.name; $("start").appendChild(o); });
+  load(store.get() || {});
+}).catch(e => { $("warn").textContent = `Prices didn't load (${e.message}).`; load({}); });
+</script>
+</body>
+</html>

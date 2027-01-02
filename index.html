@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategies · PoE2 Strat Tool</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<main class="page">
+  <div id="banner"></div>
+  <div class="page-head">
+    <div>
+      <h1>Strategies</h1>
+      <p class="lead">Popular farming strategies, scored by how the items they drop and use are moving in price against the market as a whole. <span id="tally"></span></p>
+      <p class="note" id="market-line"></p>
+    </div>
+    <div class="seg" role="group" aria-label="Compare with">
+      <button type="button" data-win="1d">1 day</button><button type="button" data-win="7d">7 days</button><button type="button" data-win="14d">14 days</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data" id="strats">
+      <thead><tr>
+        <th>Strategy</th><th>Signal</th>
+        <th class="num mom-cell">Momentum</th>
+        <th class="num hide-sm">Drops</th><th class="num hide-sm">Costs</th>
+        <th class="num hide-md">Volume</th><th class="hide-md">Confidence</th>
+      </tr></thead>
+      <tbody><tr><td colspan="7" class="note">Loading…</td></tr></tbody>
+    </table>
+  </div>
+  <p class="note" id="strat-note"></p>
+
+  <details class="explain">
+    <summary>How the signal works</summary>
+    <div class="explain-body">
+      <p>Each strategy is a basket of its signature drops and the items it uses up, weighted by their rough share of its value.
+        <b>Drops</b> is the weighted price change of what it drops, <b>Costs</b> the same for its inputs, and
+        <b>Momentum</b> is drops minus costs scaled by how much of a map's value goes on inputs.
+        Chase drops like Omen of Chance are left out, because one sale swings their price.</p>
+      <p>Every change is measured against the whole market: the trade-weighted move of every currency-exchange item in divine.
+        When the divine itself rises or falls, as it does hard at league start, all prices shift together; taking that out
+        leaves only what's specific to each strategy. So +10% means 10% better than the market did.</p>
+      <dl class="sig-list">
+        <dt><span class="sig rising">Rising</span></dt><dd>Momentum up 10% or more over 7 days and the drops are still trading.</dd>
+        <dt><span class="sig crowding">Crowding</span></dt><dd>Drops trading 25% more while their price falls 5% or more: many people are farming it.</dd>
+        <dt><span class="sig cooling">Cooling</span></dt><dd>Drops down 10% or more and trading less.</dd>
+        <dt><span class="sig squeeze">Cost squeeze</span></dt><dd>Inputs up 15% or more and at least 10 points faster than the drops.</dd>
+        <dt><span class="sig steady">Steady</span></dt><dd>No clear move.</dd>
+      </dl>
+      <p>The 1-day bar is half the 7-day one; 14 days is a third higher. Until our own hourly history reaches back far enough,
+        past prices come from poe.ninja's daily figures, which start at league launch, and volume isn't known yet.
+        Confidence is high only when 80% of the basket is priced from our own history.</p>
+    </div>
+  </details>
+
+  <h2>Biggest price moves this week</h2>
+  <div class="movers">
+    <div><h3>Up</h3><ul class="mover-list" id="up"></ul></div>
+    <div><h3>Down</h3><ul class="mover-list" id="down"></ul></div>
+  </div>
+  <p class="note">Items worth at least 10 exalts that trade regularly. Swings above 300% are left out as thin-market noise.</p>
+</main>
+<footer class="foot" id="foot"></footer>
+<script src="assets/app.js"></script>
+<script>
+"use strict";
+const { esc, num, price, change, itemButton, icon, sparkChange } = App;
+App.header("strategies");
+App.footer();
+
+const SIG = { rising: "Rising", crowding: "Crowding", cooling: "Cooling", squeeze: "Cost squeeze",
+              steady: "Steady", partial: "Partial data", thin: "Not enough prices", early: "Too early to tell" };
+const CONF = { high: "High", medium: "Medium", low: "Low" };
+const WIN_DAYS = { "1d": 1, "7d": 7, "14d": 14 };
+let win = "7d", data = null;
+try { win = localStorage.getItem("win") || win; } catch (e) {}
+if (!WIN_DAYS[win]) win = "7d";
+
+function momBar(m, max) {
+  if (m == null) return `<span class="note">–</span>`;
+  const w = Math.min(50, Math.abs(m) / max * 50);
+  return `<div class="mom"><div class="mom-track"><span class="mom-zero"></span>
+    <span class="mom-fill ${m < 0 ? "neg" : ""}" style="${m < 0 ? `right:50%` : `left:50%`};width:${w.toFixed(1)}%"></span></div>${change(m)}</div>`;
+}
+
+function render() {
+  const d = data, strats = (d.strategies || []).slice();
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.win === win)));
+  const tb = document.querySelector("#strats tbody");
+  if (!strats.length) { tb.innerHTML = `<tr><td colspan="7" class="note">No strategies in the catalog yet.</td></tr>`; return; }
+  const order = { rising: 0, squeeze: 1, crowding: 2, steady: 3, cooling: 4, thin: 5, early: 6, partial: 7 };
+  strats.sort((a, b) => {
+    const A = a.windows[win], B = b.windows[win];
+    return (order[A.signal] - order[B.signal]) || ((B.momentum ?? -1e9) - (A.momentum ?? -1e9));
+  });
+  const max = Math.max(10, ...strats.map(s => Math.abs(s.windows[win].momentum || 0)));
+  tb.innerHTML = strats.map(s => {
+    const w = s.windows[win];
+    const top = s.drops[0] && s.drops[0].items[0];
+    return `<tr class="clickable" data-id="${esc(s.id)}">
+      <td><div class="item-cell">${top ? icon(top.name) : ""}<div><a class="strat-link" href="strategy.html?id=${encodeURIComponent(s.id)}">${esc(s.name)}</a>
+        <span class="item-sub">Tier ${esc(s.tier)}, ${s.backers.length} backer${s.backers.length === 1 ? "" : "s"}</span></div></div></td>
+      <td><span class="sig ${esc(w.signal)}">${SIG[w.signal] || esc(w.signal)}</span></td>
+      <td class="num mom-cell">${s.coverage === "partial" ? `<span class="note">–</span>` : momBar(w.momentum, max)}</td>
+      <td class="num hide-sm">${change(w.drops)}</td>
+      <td class="num hide-sm">${change(w.costs, true)}</td>
+      <td class="num hide-md">${change(w.volume)}</td>
+      <td class="hide-md"><span class="conf ${esc(w.confidence)}">${CONF[w.confidence] || ""}</span></td></tr>`;
+  }).join("");
+
+  // The whole row opens the strategy page; the name is the real link for keyboard and new-tab use.
+  tb.querySelectorAll("tr[data-id]").forEach(tr => tr.addEventListener("click", e => {
+    if (e.target.closest("a, button")) return;
+    location.href = "strategy.html?id=" + encodeURIComponent(tr.dataset.id);
+  }));
+
+  const counts = {};
+  strats.forEach(s => { const k = s.windows[win].signal; counts[k] = (counts[k] || 0) + 1; });
+  const parts = ["rising", "squeeze", "crowding", "cooling"].filter(k => counts[k]).map(k => `${counts[k]} ${SIG[k].toLowerCase()}`);
+  document.getElementById("tally").textContent = parts.length ? `Over ${WIN_DAYS[win] === 1 ? "the last day" : `${WIN_DAYS[win]} days`}: ${parts.join(", ")}.` : "";
+  const mk = (d.market || {})[win];
+  document.getElementById("market-line").textContent = mk == null ? "" :
+    `The whole market moved ${mk > 0 ? "+" : ""}${num(mk, 1)}% in divine over ${WIN_DAYS[win] === 1 ? "the last day" : `${WIN_DAYS[win]} days`}; the figures below are on top of that.`;
+  const probs = (d.catalog_problems || []).flatMap(p => p.items);
+  document.getElementById("strat-note").textContent = "Click a strategy for how to run it, its setup, costs and drops."
+    + (probs.length ? ` Not on poe.ninja this hour: ${probs.join(", ")}.` : "");
+}
+
+function movers(d) {
+  const ex = App.priceOf("Exalted Orb");
+  const floor = ex ? ex.value * 10 : 0.05;
+  const pool = Object.entries(d.prices || {}).filter(([n, p]) => {
+    const c = sparkChange(p.spark);
+    return !p.stale && p.value >= floor && c != null && Math.abs(c) <= 300 && c > -95
+      && (p.kind === "item" ? (p.listings || 0) >= 20 : (p.volume || 0) >= 10);
+  });
+  pool.sort((a, b) => sparkChange(b[1].spark) - sparkChange(a[1].spark));
+  const row = ([n, p]) => `<li>${itemButton(n, App.label(p.category))}<span class="num">${price(p.value)}</span><span class="num">${change(sparkChange(p.spark))}</span></li>`;
+  document.getElementById("up").innerHTML = pool.filter(([, p]) => sparkChange(p.spark) > 0).slice(0, 8).map(row).join("") || `<li class="note">No clear risers this week.</li>`;
+  document.getElementById("down").innerHTML = pool.filter(([, p]) => sparkChange(p.spark) < 0).reverse().slice(0, 8).map(row).join("") || `<li class="note">No clear fallers this week.</li>`;
+}
+
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  win = b.dataset.win;
+  try { localStorage.setItem("win", win); } catch (e) {}
+  if (data) render();
+}));
+
+App.loadSnapshot().then(d => {
+  data = d;
+  App.status(d);
+  document.getElementById("banner").innerHTML = App.staleBanner(d);
+  if (!d.strategies || !d.strategies.length || !d.strategies[0].windows) {
+    document.querySelector("#strats tbody").innerHTML = `<tr><td colspan="7" class="note">The new strategy scores appear after the next hourly update.</td></tr>`;
+  } else render();
+  movers(d);
+}).catch(e => {
+  document.querySelector("#strats tbody").innerHTML = `<tr><td colspan="7" class="note">Prices didn't load (${esc(e.message)}). The hourly job may not have run yet.</td></tr>`;
+});
+</script>
+</body>
+</html>
